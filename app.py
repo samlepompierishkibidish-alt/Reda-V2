@@ -10,7 +10,20 @@ st.title("REDA V2 🇲🇦")
 st.write("A smart assistant made in Morocco.")
 
 Greetings = ["hello", "hi", "hey", "good morning", "good evening"]
+def improve_search_query(Question):
+    Q = Question.lower().strip()
 
+    Match = re.search(
+        r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\??$",
+        Q
+    )
+
+    if Match:
+        Topic = Match.group(1)
+        Topic = re.sub(r"\b(a|an|the)\b", "", Topic).strip()
+        return Topic + " structure composition"
+
+    return Question
 def reda_chat(Question):
     LowerQuestion = Question.strip().lower()
 
@@ -60,12 +73,15 @@ def reda_chat(Question):
         "User-Agent": "REDA-V2/1.0 (Educational Python Project)"
     }
 
-    Parameters = {
-        "action": "query",
-        "list": "search",
-        "srsearch": Question,
-        "format": "json"
-    }
+SearchQuery = improve_search_query(Question)
+
+Parameters = {
+    "action": "query",
+    "list": "search",
+    "srsearch": SearchQuery,
+    "srlimit": 5,
+    "format": "json"
+}
 
     try:
         Response = requests.get(
