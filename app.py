@@ -1,18 +1,151 @@
-import os
-import gradio as gr
 
-def reda(message):
-    return "REDA received: " + message
+import streamlit as st
+import requests
+import re
+import random
 
-app = gr.Interface(
-    fn=reda,
-    inputs="text",
-    outputs="text",
-    title="REDA V2 🇲🇦",
-    description="Made in Morocco"
-)
+st.set_page_config(page_title="REDA V2 🇲🇦")
 
-app.launch(
-    server_name="0.0.0.0",
-    server_port=int(os.environ.get("PORT", 10000))
-)
+st.title("REDA V2 🇲🇦")
+st.write("A smart assistant made in Morocco.")
+
+Greetings = ["hello", "hi", "hey", "good morning", "good evening"]
+
+def reda_chat(Question):
+    LowerQuestion = Question.strip().lower()
+
+    if LowerQuestion in Greetings:
+        return random.choice([
+            "Hello! How can I help you?",
+            "Greetings! What would you like to learn?",
+            "Hello there! REDA V2 is ready!"
+        ])
+
+    elif LowerQuestion in ["how are you?", "how are you"]:
+        return "I'm functioning properly! Ready to help."
+
+    elif LowerQuestion in ["thank you", "thanks"]:
+        return "You're welcome! Happy to help."
+
+    elif LowerQuestion in ["who are you?", "who are you"]:
+        return "I am REDA V2, a smart assistant made in Morocco!"
+
+    elif LowerQuestion in ["what is your name?", "what's your name?"]:
+        return "My name is REDA V2!"
+
+    Pattern = r"(\d+(?:\.\d+)?)\s*(times|multiplied by|plus|minus|divided by|\*|\+|-|/)\s*(\d+(?:\.\d+)?)"
+    Match = re.search(Pattern, LowerQuestion)
+
+    if Match:
+        Number1 = float(Match.group(1))
+        Operator = Match.group(2)
+        Number2 = float(Match.group(3))
+
+        if Operator in ["times", "multiplied by", "*"]:
+            Answer = Number1 * Number2
+        elif Operator in ["plus", "+"]:
+            Answer = Number1 + Number2
+        elif Operator in ["minus", "-"]:
+            Answer = Number1 - Number2
+        elif Operator in ["divided by", "/"]:
+            if Number2 == 0:
+                return "You cannot divide by zero!"
+            Answer = Number1 / Number2
+
+        return str(Answer)
+
+    URL = "https://en.wikipedia.org/w/api.php"
+
+    Headers = {
+        "User-Agent": "REDA-V2/1.0 (Educational Python Project)"
+    }
+
+    Parameters = {
+        "action": "query",
+        "list": "search",
+        "srsearch": Question,
+        "format": "json"
+    }
+
+    try:
+        Response = requests.get(
+            URL, params=Parameters,
+            headers=Headers, timeout=15
+        )
+        Response.raise_for_status()
+
+        Data = Response.json()
+        Results = Data["query"]["search"]
+
+        if Results:
+            Result = Results[0]
+
+            ArticleParameters = {
+                "action": "query",
+                "prop": "extracts",
+                "pageids": Result["pageid"],
+                "exintro": True,
+                "explaintext": True,
+                "exchars": 1200,
+                "format": "json"
+            }
+
+            ArticleResponse = requests.get(
+                URL, params=ArticleParameters,
+                headers=Headers, timeout=15
+            )
+            ArticleResponse.raise_for_status()
+
+            ArticleData = ArticleResponse.json()
+            Pages = ArticleData["query"]["pages"]
+
+            for Page in Pages.values():
+                Information = Page.get(
+                    "extract", "No information found."
+                )
+                Title = Page["title"]
+
+                if Information:
+                    return (
+                        f"I found information about {Title}.\n\n"
+                        f"Here is what I learned:\n{Information}\n\n"
+                        "Source: Wikipedia"
+                    )
+
+                return "I found the article, but it has no introduction."
+
+        return "I couldn't find reliable information about that."
+
+    except requests.RequestException as Error:
+        return f"Connection error: {Error}"
+
+    except (KeyError, ValueError):
+        return "I couldn't understand the information received."
+
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+Question = st.chat_input("Ask REDA something...")
+
+if Question:
+    st.session_state.messages.append(
+        {"role": "user", "content": Question}
+    )
+
+    with st.chat_message("user"):
+        st.markdown(Question)
+
+    Answer = reda_chat(Question)
+
+    st.session_state.messages.append(
+        {"role": "assistant", "content": Answer}
+    )
+
+    with st.chat_message("assistant"):
+        st.markdown(Answer)
+
