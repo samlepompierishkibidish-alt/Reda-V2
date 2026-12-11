@@ -73,15 +73,15 @@ def reda_chat(Question):
         "User-Agent": "REDA-V2/1.0 (Educational Python Project)"
     }
 
-SearchQuery = improve_search_query(Question)
+    SearchQuery = improve_search_query(Question)
 
-Parameters = {
-    "action": "query",
-    "list": "search",
-    "srsearch": SearchQuery,
-    "srlimit": 5,
-    "format": "json"
-}
+    Parameters = {
+        "action": "query",
+        "list": "search",
+        "srsearch": SearchQuery,
+        "srlimit": 5,
+        "format": "json"
+    }
 
     try:
         Response = requests.get(
