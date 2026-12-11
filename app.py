@@ -14,7 +14,7 @@ def improve_search_query(Question):
     Q = Question.lower().strip()
 
     Match = re.search(
-        r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\??$",
+        r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\s*\??$",
         Q
     )
 
