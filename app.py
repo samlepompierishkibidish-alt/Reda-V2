@@ -81,7 +81,34 @@ def detect_intent(Question):
         return "definition"
 
     return "general"
+def get_wikipedia_links(PageID):
+    Parameters = {
+        "action": "query",
+        "prop": "links",
+        "pageids": PageID,
+        "pllimit": "max",
+        "format": "json"
+    }
 
+    Response = requests.get(
+        URL,
+        params=Parameters,
+        headers=Headers,
+        timeout=15
+    )
+
+    Response.raise_for_status()
+
+    Data = Response.json()
+    Pages = Data["query"]["pages"]
+
+    for Page in Pages.values():
+        return [
+            Link["title"]
+            for Link in Page.get("links", [])
+        ]
+
+    return []
 def reda_chat(Question):
     LowerQuestion = Question.strip().lower()
 
@@ -215,18 +242,25 @@ def reda_chat(Question):
             Pages = ArticleData["query"]["pages"]
 
             for Page in Pages.values():
-                Information = Page.get(
-                    "extract", "No information found."
-                )
-                Title = Page["title"]
+          Information = Page.get(
+    "extract", "No information found."
+)
+Title = Page["title"]
 
-                if Information:
-                    return (
-                        f"I found information about {Title}.\n\n"
-                        f"Here is what I learned:\n{Information}\n\n"
-                        "Source: Wikipedia"
-                    )
+if Intent == "list":
+    Links = get_wikipedia_links(Page["pageid"])
 
+    if Links:
+        Information = "\n".join(
+            f"- {Link}" for Link in Links
+        )
+
+if Information:
+    return (
+        f"I found information about {Title}.\n\n"
+        f"Here is what I learned:\n{Information}\n\n"
+        "Source: Wikipedia"
+    )
             return "I found the article, but it has no introduction."
 
         return "I couldn't find reliable information about that."
