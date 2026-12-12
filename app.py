@@ -144,6 +144,7 @@ def reda_chat(Question):
         "format": "json"
     }
 
+   
     try:
         Response = requests.get(
             URL, params=Parameters,
@@ -154,20 +155,19 @@ def reda_chat(Question):
         Data = Response.json()
         Results = Data["query"]["search"]
 
-if Results:
-    BestResult = Results[0]
+        if Results:
+            BestResult = Results[0]
 
-    for Result in Results:
-QuestionWords = set(Question.lower().split())
-TitleWords = set(Result["title"].lower().split())
+            QuestionWords = set(Question.lower().split())
 
-if len(QuestionWords & TitleWords) >= 2:
-    BestResult = Result
-    break
-            BestResult = Result
-            break
+            for Result in Results:
+                TitleWords = set(Result["title"].lower().split())
 
-    Result = BestResult
+                if len(QuestionWords & TitleWords) >= 2:
+                    BestResult = Result
+                    break
+
+            Result = BestResult
 
             ArticleParameters = {
                 "action": "query",
@@ -201,7 +201,7 @@ if len(QuestionWords & TitleWords) >= 2:
                         "Source: Wikipedia"
                     )
 
-                return "I found the article, but it has no introduction."
+            return "I found the article, but it has no introduction."
 
         return "I couldn't find reliable information about that."
 
@@ -210,31 +210,3 @@ if len(QuestionWords & TitleWords) >= 2:
 
     except (KeyError, ValueError):
         return "I couldn't understand the information received."
-
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-Question = st.chat_input("Ask REDA something...")
-
-if Question:
-    st.session_state.messages.append(
-        {"role": "user", "content": Question}
-    )
-
-    with st.chat_message("user"):
-        st.markdown(Question)
-
-    Answer = reda_chat(Question)
-
-    st.session_state.messages.append(
-        {"role": "assistant", "content": Answer}
-    )
-
-    with st.chat_message("assistant"):
-        st.markdown(Answer)
-
