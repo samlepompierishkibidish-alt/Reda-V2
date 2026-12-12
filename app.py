@@ -56,10 +56,12 @@ def detect_intent(Question):
 # 2. IMPROVE SEARCH QUERY
 # ==========================================
 
+
 def improve_search_query(Question):
     Q = Question.lower().strip()
     Intent = detect_intent(Question)
 
+    # Questions about composition
     Match = re.search(
         r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\s*\??$",
         Q
@@ -70,15 +72,16 @@ def improve_search_query(Question):
         Topic = re.sub(r"\b(a|an|the)\b", "", Topic).strip()
         return Topic + " structure composition"
 
-if Intent == "list":
+    # List requests
+    if Intent == "list":
 
-    if "planet" in Q and "solar system" in Q:
-        return "planets of the Solar System"
+        if "planet" in Q and "solar system" in Q:
+            return "planets of the Solar System"
 
-    Q = re.sub(r"\b(every|all)\b", "", Q)
-    Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
+        Q = re.sub(r"\b(every|all)\b", "", Q)
+        Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
 
-    return "list of " + Q.strip()
+        return "list of " + Q.strip()
 
     elif Intent == "causes":
         return "causes of " + Q.replace("why", "").strip()
@@ -90,6 +93,7 @@ if Intent == "list":
         return Q + " explanation"
 
     return Question
+
 
 
 # ==========================================
