@@ -24,6 +24,35 @@ def improve_search_query(Question):
         return Topic + " structure composition"
 
     return Question
+
+def detect_intent(Question):
+    Q = Question.lower().strip()
+
+    if any(word in Q for word in [
+        "every", "all", "list", "names of"
+    ]):
+        return "list"
+
+    elif any(word in Q for word in [
+        "why", "causes", "cause"
+    ]):
+        return "causes"
+
+    elif any(word in Q for word in [
+        "compare", "difference between"
+    ]):
+        return "comparison"
+
+    elif any(word in Q for word in [
+        "explain", "how does", "how do"
+    ]):
+        return "explanation"
+
+    elif Q.startswith(("what is", "what are")):
+        return "definition"
+
+    return "general"
+
 def reda_chat(Question):
     LowerQuestion = Question.strip().lower()
 
