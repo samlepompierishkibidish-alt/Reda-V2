@@ -23,50 +23,59 @@ Greetings = [
     "good morning", "good evening"
 ]
 
-def detect_intent(Question):
+# ==========================================
+# 2. REDA BRAIN - INTENT DETECTION
+# ==========================================
 
-    Q = Question.lower().strip()
+def detect_mode(Question):
+
+    Q = Question.lower()
+
+    EmergencyWords = [
+        "emergency", "help me now", "i am in danger",
+        "someone is hurt", "accident", "fire",
+        "can't breathe", "cannot breathe",
+        "having trouble breathing", "choking"
+    ]
+
+    if any(word in Q for word in EmergencyWords):
+        return "Emergency"
 
     if any(word in Q for word in [
-        "every", "all", "list", "names of"
+        "give me exercises", "quiz me",
+        "test me", "practice questions",
+        "give me a quiz"
     ]):
-        return "list"
+        return "Exercises"
 
-    elif any(word in Q for word in [
-        "why", "causes", "cause"
+    if any(word in Q for word in [
+        "teach me", "teach", "lesson",
+        "explain this lesson", "help me learn"
     ]):
-        return "causes"
+        return "Teacher"
 
-    elif any(word in Q for word in [
-        "compare", "difference between"
+    if any(word in Q for word in [
+        "give me advice", "what should i do",
+        "i need advice", "help me decide"
     ]):
-        return "comparison"
+        return "Advice"
 
-    elif any(word in Q for word in [
-        "explain", "how does", "how do",
-        "how was", "how were", "how is"
+    if any(word in Q for word in [
+        "let's talk", "lets talk", "i am bored",
+        "i'm bored", "talk to me", "chat with me"
     ]):
-        return "explanation"
+        return "Conversation"
 
-    elif Q.startswith(("what is", "what are")):
-        return "definition"
-
-    return "general"
+    return "Research"
 
 
 # ==========================================
-# 2. UNDERSTAND THE SEARCH QUESTION
+# 3. SEARCH QUERY
 # ==========================================
 
 def improve_search_query(Question):
 
-    Q = Question.lower().strip()
-    Q = Q.rstrip("?.!")
-
-    # Example:
-    # How was the Burj Khalifa built?
-    # becomes:
-    # burj khalifa construction
+    Q = Question.lower().strip().rstrip("?!.")
 
     Match = re.search(
         r"how (?:was|were|is|are) (.+?) "
@@ -75,12 +84,7 @@ def improve_search_query(Question):
     )
 
     if Match:
-        return Match.group(1).strip() + " construction"
-
-    # Example:
-    # Tell me about Morocco
-    # becomes:
-    # morocco
+        return Match.group(1) + " construction"
 
     Q = re.sub(
         r"^(tell me about|information about|"
@@ -89,51 +93,18 @@ def improve_search_query(Question):
         Q
     )
 
-    # Remove common question beginnings
-
     Q = re.sub(
-        r"^(what is|what are|who is|who are)\s+",
+        r"^(what is|what are|who is|who are|"
+        r"where is|where are|when was|when were)\s+",
         "",
         Q
     )
-
-    Q = re.sub(
-        r"^(where is|where are|when was|when were)\s+",
-        "",
-        Q
-    )
-
-    Intent = detect_intent(Question)
-
-    if Intent == "list":
-
-        Q = re.sub(r"\b(every|all)\b", "", Q)
-        Q = re.sub(
-            r"\blist\s+of\b|\bnames\s+of\b",
-            "",
-            Q
-        )
-
-        return "list of " + Q.strip()
-
-    elif Intent == "causes":
-
-        Q = re.sub(r"\bwhy\b", "", Q)
-        return "causes of " + Q.strip()
-
-    elif Intent == "comparison":
-
-        return Q + " comparison"
-
-    elif Intent == "explanation":
-
-        return Q + " explanation"
 
     return Q.strip()
 
 
 # ==========================================
-# 3. WIKIPEDIA SEARCH
+# 4. WIKIPEDIA RESEARCH
 # ==========================================
 
 def wikipedia_search(Question):
@@ -141,10 +112,8 @@ def wikipedia_search(Question):
     URL = "https://en.wikipedia.org/w/api.php"
 
     Headers = {
-        "User-Agent": "REDA-V2/1.0 (Educational Python Project)"
+        "User-Agent": "REDA-V2/1.0 (Educational Project)"
     }
-
-    Intent = detect_intent(Question)
 
     SearchQuery = improve_search_query(Question)
 
@@ -165,15 +134,12 @@ def wikipedia_search(Question):
 
     Response.raise_for_status()
 
-    Data = Response.json()
-    Results = Data["query"]["search"]
+    Results = Response.json()["query"]["search"]
 
     if not Results:
-        return "I couldn't find information about that topic."
+        return None, None
 
-    # --------------------------------------
-    # Select the most relevant article
-    # --------------------------------------
+    # Find the best article
 
     StopWords = {
         "of", "in", "the", "a", "an",
@@ -181,19 +147,12 @@ def wikipedia_search(Question):
         "what", "how", "who", "when",
         "where", "why", "about", "tell",
         "me", "and", "or", "to", "for",
-        "all", "every", "list", "built",
-        "made", "does", "do"
+        "built", "made", "does", "do"
     }
 
     SearchWords = set(
-        re.findall(r"\b\w+\b", SearchQuery.lower())
-    )
-
-    SearchWords = {
-        word.rstrip("s")
-        for word in SearchWords
-        if word not in StopWords
-    }
+        re.findall(r"\b\w+\b", SearchQuery)
+    ) - StopWords
 
     BestResult = None
     BestScore = -1
@@ -207,40 +166,26 @@ def wikipedia_search(Question):
             )
         )
 
-        TitleWords = {
-            word.rstrip("s")
-            for word in TitleWords
-        }
-
         Score = len(SearchWords & TitleWords)
-
-        # Give a bonus to titles containing the main topic
 
         if SearchWords and SearchWords.issubset(TitleWords):
             Score += 5
-
-        if Intent == "list":
-            if Result["title"].lower().startswith("list of"):
-                Score += 3
 
         if Score > BestScore:
             BestScore = Score
             BestResult = Result
 
     if BestResult is None or BestScore == 0:
-        return "I couldn't find a relevant article."
+        return None, None
 
-    # --------------------------------------
-    # Retrieve the article
-    # --------------------------------------
+    # Retrieve article
 
     ArticleParameters = {
         "action": "query",
         "prop": "extracts",
         "pageids": BestResult["pageid"],
-        "exintro": False,
         "explaintext": True,
-        "exchars": 15000,
+        "exchars": 12000,
         "format": "json"
     }
 
@@ -253,280 +198,290 @@ def wikipedia_search(Question):
 
     ArticleResponse.raise_for_status()
 
-    ArticleData = ArticleResponse.json()
-    Pages = ArticleData["query"]["pages"]
+    Pages = ArticleResponse.json()["query"]["pages"]
 
     for Page in Pages.values():
 
+        Title = Page.get("title", "")
         Information = Page.get("extract", "")
-        Title = Page.get("title", "Unknown topic")
 
-        if not Information:
-            continue
+        if Information:
+            return Title, Information
 
-        # ----------------------------------
-        # Find paragraphs relevant to question
-        # ----------------------------------
+    return None, None
 
-        Paragraphs = re.split(
-            r"\n\s*\n",
-            Information
+
+# ==========================================
+# 5. TEACHER MODE
+# ==========================================
+
+def teacher_mode(Question):
+
+    Title, Information = wikipedia_search(Question)
+
+    if not Information:
+        return "I couldn't find a lesson about that topic."
+
+    return (
+        f"📚 **Let's learn about {Title}!**\n\n"
+        "**Introduction**\n\n"
+        f"{Information[:2500]}\n\n"
+        "**What you should remember:**\n\n"
+        "1. Read the explanation carefully.\n"
+        "2. Identify the most important ideas.\n"
+        "3. Ask me if something is unclear.\n\n"
+        "Would you like exercises about this lesson?"
+    )
+
+
+# ==========================================
+# 6. EXERCISE MODE
+# ==========================================
+
+def exercise_mode(Question):
+
+    Q = Question.lower()
+
+    # Mathematics exercises
+
+    if "math" in Q or "mathematics" in Q:
+
+        Exercises = []
+
+        for i in range(3):
+
+            A = random.randint(2, 20)
+            B = random.randint(2, 20)
+
+            Operator = random.choice(["+", "-", "*"])
+
+            if Operator == "+":
+                Answer = A + B
+            elif Operator == "-":
+                Answer = A - B
+            else:
+                Answer = A * B
+
+            Exercises.append({
+                "question": f"{A} {Operator} {B}",
+                "answer": str(Answer)
+            })
+
+        st.session_state.exercise_answers = Exercises
+
+        Message = "📝 **Your mathematics exercises!**\n\n"
+
+        for i, Exercise in enumerate(Exercises, 1):
+            Message += f"**{i}.** {Exercise['question']} = ?\n\n"
+
+        Message += (
+            "Send your answers like this:\n"
+            "`1. 10, 2. 25, 3. 40`"
         )
 
-        QuestionWords = set(
-            re.findall(
-                r"\b\w+\b",
-                Question.lower()
-            )
+        return Message
+
+    # Check mathematics answers
+
+    if "exercise_answers" in st.session_state:
+
+        Answers = st.session_state.exercise_answers
+
+        Numbers = re.findall(
+            r"\d+(?:\.\d+)?",
+            Question
         )
 
-        QuestionWords -= StopWords
+        if len(Numbers) == len(Answers):
 
-        ScoredParagraphs = []
+            Score = 0
+            Feedback = "📊 **Your results:**\n\n"
 
-        for Paragraph in Paragraphs:
+            for i, Exercise in enumerate(Answers):
 
-            Paragraph = Paragraph.strip()
-
-            if len(Paragraph) < 100:
-                continue
-
-            ParagraphWords = set(
-                re.findall(
-                    r"\b\w+\b",
-                    Paragraph.lower()
+                Correct = (
+                    Numbers[i] == Exercise["answer"]
                 )
-            )
 
-            Score = len(
-                QuestionWords & ParagraphWords
-            )
+                if Correct:
+                    Score += 1
+                    Feedback += f"{i+1}. Correct! ✅\n\n"
+                else:
+                    Feedback += (
+                        f"{i+1}. Not quite. "
+                        f"The answer is {Exercise['answer']}.\n\n"
+                    )
 
-            # Construction-related questions
+            Feedback += f"**Your score: {Score}/{len(Answers)}**"
 
-            if "construction" in SearchQuery:
-                ConstructionWords = {
-                    "construction", "built",
-                    "building", "concrete",
-                    "engineer", "design",
-                    "tower", "architect",
-                    "steel", "foundation"
-                }
+            del st.session_state.exercise_answers
 
-                Score += len(
-                    ConstructionWords & ParagraphWords
-                )
+            return Feedback
 
-            ScoredParagraphs.append(
-                (Score, Paragraph)
-            )
+    return (
+        "📝 **Exercise mode activated!**\n\n"
+        "Tell me the subject you want to practise.\n\n"
+        "For example:\n"
+        "- Give me mathematics exercises.\n"
+        "- Quiz me about physics.\n"
+        "- Test me on Python loops.\n\n"
+        "I can currently generate and correct basic "
+        "mathematics exercises. Other subjects need "
+        "more exercise-generation features."
+    )
 
-        # Sort the most relevant paragraphs first
 
-        ScoredParagraphs.sort(
-            key=lambda Item: Item[0],
-            reverse=True
-        )
+# ==========================================
+# 7. CONVERSATION MODE
+# ==========================================
 
-        RelevantParagraphs = [
-            Paragraph
-            for Score, Paragraph in ScoredParagraphs[:3]
-            if Score > 0
-        ]
+def conversation_mode(Question):
 
-        if not RelevantParagraphs:
-            RelevantParagraphs = Paragraphs[:3]
+    Q = Question.lower().strip()
 
-        Answer = "\n\n".join(
-            RelevantParagraphs
-        )
+    if Q in Greetings:
+        return "Hello! What's on your mind today?"
 
-        # Keep the response readable
+    if Q in ["how are you", "how are you?"]:
+        return "I'm functioning properly! How are you doing?"
 
-        Answer = Answer[:3500]
-
+    if any(word in Q for word in [
+        "i am bored", "i'm bored", "bored"
+    ]):
         return (
-            f"I found information about {Title}.\n\n"
-            f"{Answer}\n\n"
-            "Source: Wikipedia"
+            "Let's find something interesting to talk about! "
+            "What have you been doing today?"
         )
 
-    return "I found the article, but it contains no information."
+    if any(word in Q for word in [
+        "interesting", "cool", "amazing"
+    ]):
+        return "Glad you find it interesting! What do you think about it?"
+
+    if any(word in Q for word in [
+        "sad", "upset", "stressed", "worried"
+    ]):
+        return (
+            "I'm sorry things feel difficult right now. "
+            "Would you like to tell me what's happening? "
+            "I can listen and help you think through it."
+        )
+
+    if Q in ["thank you", "thanks"]:
+        return "You're welcome! What shall we talk about next?"
+
+    return (
+        "That's interesting! Tell me a little more. "
+        "I'd like to understand what you mean."
+    )
 
 
 # ==========================================
-# 4. CONVERSATION MEMORY
+# 8. ADVICE MODE
 # ==========================================
 
-def extract_topic(Question):
+def advice_mode(Question):
 
-    Q = Question.strip().rstrip("?.!")
+    Q = Question.lower()
 
-    # Example:
-    # How was Burj Khalifa built?
-    # Topic: Burj Khalifa
+    if any(word in Q for word in [
+        "school", "study", "homework", "exam"
+    ]):
+        return (
+            "📚 **My advice:**\n\n"
+            "1. Start with the most important task.\n"
+            "2. Divide large tasks into smaller steps.\n"
+            "3. Take short breaks.\n"
+            "4. Review what you learned.\n\n"
+            "Remember: progress matters more than perfection!"
+        )
 
-    Match = re.search(
-        r"how (?:was|were|is|are) (.+?) "
-        r"(?:built|made|constructed)",
-        Q,
-        re.IGNORECASE
+    if any(word in Q for word in [
+        "friend", "friendship", "argument"
+    ]):
+        return (
+            "💡 **My advice:**\n\n"
+            "Try to understand both sides of the situation. "
+            "Communicate calmly and respectfully. "
+            "If someone is treating you badly, speak with "
+            "a trusted person."
+        )
+
+    if any(word in Q for word in [
+        "programming", "coding", "code", "developer"
+    ]):
+        return (
+            "💻 **My advice:**\n\n"
+            "Build small projects, practise regularly, "
+            "and understand your mistakes instead of "
+            "just copying solutions. Debugging is part "
+            "of learning!"
+        )
+
+    return (
+        "💡 I can help you think through your situation.\n\n"
+        "Tell me what happened, what you are trying to decide, "
+        "and what makes the decision difficult."
     )
 
-    if Match:
-        return Match.group(1).strip()
 
-    # Extract subjects after "of" or "about"
+# ==========================================
+# 9. EMERGENCY MODE
+# ==========================================
 
-    Match = re.search(
-        r"\b(?:of|about)\s+(.+)$",
-        Q,
-        re.IGNORECASE
+def emergency_mode(Question):
+
+    return (
+        "🚨 **URGENT SITUATION**\n\n"
+        "Your safety comes first.\n\n"
+        "1. If someone is in immediate danger, contact "
+        "local emergency services now.\n"
+        "2. Tell a trusted adult or someone nearby who "
+        "can help immediately.\n"
+        "3. Move away from danger if you can do so safely.\n"
+        "4. If someone is seriously ill or injured, get "
+        "professional medical help immediately.\n\n"
+        "**Important:** REDA cannot replace emergency "
+        "services, doctors, or trained responders.\n\n"
+        "If you can, tell me briefly what kind of emergency "
+        "is happening."
     )
 
-    if Match:
-        return Match.group(1).strip()
 
-    # Remove common question beginnings
+# ==========================================
+# 10. REDA BRAIN - MAIN SYSTEM
+# ==========================================
 
-    Q = re.sub(
-        r"^(tell me about|information about|describe|explain)\s+",
-        "",
-        Q,
-        flags=re.IGNORECASE
-    )
-
-    Q = re.sub(
-        r"^(what is|what are|who is|who are)\s+",
-        "",
-        Q,
-        flags=re.IGNORECASE
-    )
-
-    return Q.strip()
-
-
-def resolve_follow_up(Question, PreviousTopic):
+def reda_chat(Question, SelectedMode):
 
     Q = Question.strip().lower()
 
-    if not PreviousTopic:
-        return Question, False
+    # Emergency detection always has priority
 
-    # Requests for more information
+    DetectedMode = detect_mode(Question)
 
-    MoreQuestions = [
-        "tell me more",
-        "explain more",
-        "continue",
-        "more information"
-    ]
+    if DetectedMode == "Emergency":
+        return emergency_mode(Question)
 
-    if Q in MoreQuestions:
-        return f"tell me more about {PreviousTopic}", True
+    # Personality
 
-    # Questions about something belonging to the topic
-
-    Match = re.search(
-        r"^(?:what about|what is|what are|and)\s+"
-        r"(?:its|their|his|her)\s+(.+?)\??$",
-        Q
-    )
-
-    if Match:
-        Subject = Match.group(1)
-        return f"{Subject} of {PreviousTopic}", True
-
-    # Questions about common properties
-
-    Match = re.fullmatch(
-        r"(?:what is |what are |and )?(?:the )?"
-        r"(population|capital|currency|history|location|"
-        r"climate|area|language|purpose|function|height|"
-        r"size|designer|architect|date|cost)\??",
-        Q
-    )
-
-    if Match:
-        Subject = Match.group(1)
-        return f"{Subject} of {PreviousTopic}", True
-
-    # Questions using pronouns
-
-    if re.fullmatch(r"how tall is it\??", Q):
-        return f"height of {PreviousTopic}", True
-
-    if re.fullmatch(r"where is it\??", Q):
-        return f"location of {PreviousTopic}", True
-
-    if re.fullmatch(r"when was it built\??", Q):
-        return f"construction date of {PreviousTopic}", True
-
-    if re.fullmatch(r"who designed it\??", Q):
-        return f"designer of {PreviousTopic}", True
-
-    if Q in ["why", "why?"]:
-        return f"why {PreviousTopic}", True
-
-    return Question, False
-
-
-# ==========================================
-# 5. REDA CHAT
-# ==========================================
-
-def reda_chat(Question):
-
-    OriginalQuestion = Question
-    LowerQuestion = Question.strip().lower()
-
-    # Greetings
-
-    if LowerQuestion in Greetings:
+    if Q in Greetings:
         return random.choice([
             "Hello! How can I help you?",
-            "Greetings! What would you like to learn?",
-            "Hello there! REDA V2 is ready!"
+            "Greetings! REDA V2 is ready!",
+            "Hello there! What would you like to do?"
         ])
 
-    if LowerQuestion in ["how are you?", "how are you"]:
-        return "I'm functioning properly! Ready to help."
+    if Q in ["who are you", "who are you?"]:
+        return "I am REDA V2, a smart assistant made in Morocco! 🇲🇦"
 
-    if LowerQuestion in ["thank you", "thanks"]:
-        return "You're welcome! Happy to help."
-
-    if LowerQuestion in ["who are you?", "who are you"]:
-        return "I am REDA V2, a smart assistant made in Morocco!"
-
-    if LowerQuestion in ["what is your name?", "what's your name?"]:
+    if Q in ["what is your name", "what's your name"]:
         return "My name is REDA V2!"
 
-    # --------------------------------------
-    # Conversation memory
-    # --------------------------------------
+    if Q in ["thank you", "thanks"]:
+        return "You're welcome! Happy to help."
 
-    if LowerQuestion in [
-        "what were we talking about?",
-        "what did i ask you?",
-        "what was my last question?"
-    ]:
-
-        Previous = st.session_state.get("last_topic")
-        LastQuestion = st.session_state.get("last_question")
-
-        if "last question" in LowerQuestion or "what did i ask" in LowerQuestion:
-
-            if LastQuestion:
-                return f"Your last question was: {LastQuestion}"
-
-        if Previous:
-            return f"We were discussing: {Previous}"
-
-        return "We haven't discussed a topic yet!"
-
-    # --------------------------------------
     # Mathematics
-    # --------------------------------------
 
     Pattern = (
         r"(\d+(?:\.\d+)?)\s*"
@@ -534,59 +489,74 @@ def reda_chat(Question):
         r"\s*(\d+(?:\.\d+)?)"
     )
 
-    Match = re.search(Pattern, LowerQuestion)
+    Match = re.search(Pattern, Q)
 
     if Match:
 
-        Number1 = float(Match.group(1))
+        A = float(Match.group(1))
         Operator = Match.group(2)
-        Number2 = float(Match.group(3))
+        B = float(Match.group(3))
 
         if Operator in ["times", "multiplied by", "*"]:
-            Answer = Number1 * Number2
+            return str(A * B)
 
-        elif Operator in ["plus", "+"]:
-            Answer = Number1 + Number2
+        if Operator in ["plus", "+"]:
+            return str(A + B)
 
-        elif Operator in ["minus", "-"]:
-            Answer = Number1 - Number2
+        if Operator in ["minus", "-"]:
+            return str(A - B)
 
-        elif Operator in ["divided by", "/"]:
+        if Operator in ["divided by", "/"]:
 
-            if Number2 == 0:
+            if B == 0:
                 return "You cannot divide by zero!"
 
-            Answer = Number1 / Number2
+            return str(A / B)
 
-        return str(Answer)
+    # Remember previous topic
 
-    # --------------------------------------
-    # Understand follow-up questions
-    # --------------------------------------
+    if Q in ["what were we talking about?", "what is our topic?"]:
 
-    PreviousTopic = st.session_state.get("last_topic")
+        Topic = st.session_state.get("last_topic")
 
-    Question, IsFollowUp = resolve_follow_up(
-        Question,
-        PreviousTopic
-    )
+        if Topic:
+            return f"We were discussing {Topic}."
 
-    # --------------------------------------
-    # Search for information
-    # --------------------------------------
+        return "We haven't discussed a topic yet!"
+
+    # Choose the mode
+
+    if SelectedMode == "Teacher":
+        return teacher_mode(Question)
+
+    if SelectedMode == "Exercises":
+        return exercise_mode(Question)
+
+    if SelectedMode == "Conversation":
+        return conversation_mode(Question)
+
+    if SelectedMode == "Advice":
+        return advice_mode(Question)
+
+    if SelectedMode == "Emergency":
+        return emergency_mode(Question)
+
+    # Research mode
 
     try:
 
-        Answer = wikipedia_search(Question)
+        Title, Information = wikipedia_search(Question)
 
-        if not IsFollowUp:
-            st.session_state.last_topic = extract_topic(
-                OriginalQuestion
-            )
+        if not Information:
+            return "I couldn't find relevant information."
 
-        st.session_state.last_question = OriginalQuestion
+        st.session_state.last_topic = Title
 
-        return Answer
+        return (
+            f"🔎 **I found information about {Title}.**\n\n"
+            f"{Information[:3500]}\n\n"
+            "Source: Wikipedia"
+        )
 
     except requests.RequestException:
         return (
@@ -599,7 +569,7 @@ def reda_chat(Question):
 
 
 # ==========================================
-# 6. CHAT INTERFACE
+# 11. CHAT INTERFACE
 # ==========================================
 
 if "messages" not in st.session_state:
@@ -608,19 +578,36 @@ if "messages" not in st.session_state:
 if "last_topic" not in st.session_state:
     st.session_state.last_topic = None
 
-if "last_question" not in st.session_state:
-    st.session_state.last_question = None
+# Mode selector
+
+st.sidebar.title("REDA BRAIN 🧠")
+
+SelectedMode = st.sidebar.selectbox(
+    "Choose REDA's mode:",
+    [
+        "Research",
+        "Teacher",
+        "Exercises",
+        "Conversation",
+        "Advice",
+        "Emergency"
+    ]
+)
+
+st.sidebar.write(
+    "Choose what you want REDA to help you with."
+)
 
 # Display conversation history
 
-for message in st.session_state.messages:
+for Message in st.session_state.messages:
 
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+    with st.chat_message(Message["role"]):
+        st.markdown(Message["content"])
 
 # User input
 
-Question = st.chat_input("Ask REDA something...")
+Question = st.chat_input("Talk to REDA...")
 
 if Question:
 
@@ -632,7 +619,7 @@ if Question:
     with st.chat_message("user"):
         st.markdown(Question)
 
-    Answer = reda_chat(Question)
+    Answer = reda_chat(Question, SelectedMode)
 
     st.session_state.messages.append({
         "role": "assistant",
