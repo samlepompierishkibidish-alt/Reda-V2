@@ -8,6 +8,30 @@ supabase = create_client(
     st.secrets["SUPABASE_URL"],
     st.secrets["SUPABASE_KEY"]
 )
+st.title("REDA V2 - Account")
+
+email = st.text_input("Email")
+password = st.text_input("Password", type="password")
+
+if st.button("Sign Up"):
+    try:
+        result = supabase.auth.sign_up({
+            "email": email,
+            "password": password
+        })
+        st.success("Account created! Check your email if confirmation is required.")
+    except Exception as e:
+        st.error(f"Sign up failed: {e}")
+
+if st.button("Log In"):
+    try:
+        result = supabase.auth.sign_in_with_password({
+            "email": email,
+            "password": password
+        })
+        st.success("Logged in successfully!")
+    except Exception as e:
+        st.error(f"Login failed: {e}")
 try:
     supabase.table("saved_chats").select("id").limit(1).execute()
     st.success("REDA Memory connected!")
