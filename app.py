@@ -5,6 +5,25 @@ import re
 import random
 from openai import OpenAI
 
+# ==============================
+# REDA V2 - MEMORY SYSTEM
+# ==============================
+
+if "saved_chats" not in st.session_state:
+    st.session_state.saved_chats = {}
+
+if "current_chat" not in st.session_state:
+    st.session_state.current_chat = []
+
+if "chat_number" not in st.session_state:
+    st.session_state.chat_number = 1
+    def save_chat():
+    chat_name = f"Chat {st.session_state.chat_number}"
+
+    st.session_state.saved_chats[chat_name] = (
+        st.session_state.current_chat.copy()
+    )
+
 # ==========================================
 # REDA V2 - SMART ASSISTANT
 # Made in Morocco 🇲🇦
@@ -721,10 +740,27 @@ if Question:
                 Question,
                 SelectedMode
             )
+            st.session_state.current_chat.append({
+    "role": "user",
+    "content": Question
+})
 
+st.session_state.current_chat.append({
+    "role": "assistant",
+    "content": Answer
+})
+st.sidebar.title("🧠 REDA Memory")
+
+st.sidebar.subheader("Saved Conversations")
+
+for ChatName in st.session_state.saved_chats:
+    st.sidebar.write(ChatName)
         st.markdown(Answer)
 
     st.session_state.messages.append({
         "role": "assistant",
         "content": Answer
     })
+if st.button("💾 Save Chat"):
+    save_chat()
+    st.success("Chat saved successfully!")
