@@ -3,7 +3,7 @@ import streamlit as st
 import requests
 import re
 import random
-
+from openai import OpenAI
 # ==========================================
 # REDA V2 - SMART ASSISTANT
 # Made in Morocco 🇲🇦
