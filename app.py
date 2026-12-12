@@ -102,7 +102,12 @@ def reda_chat(Question):
         "User-Agent": "REDA-V2/1.0 (Educational Python Project)"
     }
 
-    SearchQuery = improve_search_query(Question)
+Intent = detect_intent(Question)
+
+SearchQuery = improve_search_query(Question)
+
+if Intent == "list":
+    SearchQuery = "list of " + Question.lower().replace("every", "").replace("all", "").strip()
 
     Parameters = {
         "action": "query",
