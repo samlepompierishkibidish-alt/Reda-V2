@@ -155,37 +155,39 @@ def reda_chat(Question):
         Data = Response.json()
         Results = Data["query"]["search"]
 
+     
         if Results:
-           
-QuestionWords = set(Question.lower().split())
 
-StopWords = {"of", "in", "the", "a", "an", "is", "are"}
+            QuestionWords = set(Question.lower().split())
 
-QuestionWords = {
-    word.rstrip("s")
-    for word in QuestionWords
-    if word not in StopWords
-}
+            StopWords = {"of", "in", "the", "a", "an", "is", "are"}
 
-BestResult = Results[0]
-BestScore = -1
+            QuestionWords = {
+                word.rstrip("s")
+                for word in QuestionWords
+                if word not in StopWords
+            }
 
-for Result in Results:
-    TitleWords = {
-        word.rstrip("s")
-        for word in Result["title"].lower().split()
-    }
+            BestResult = Results[0]
+            BestScore = -1
 
-    Score = len(QuestionWords & TitleWords)
+            for Result in Results:
+                TitleWords = {
+                    word.rstrip("s")
+                    for word in Result["title"].lower().split()
+                }
 
-    if Intent == "list" and Result["title"].lower().startswith("list of"):
-        Score += 3
+                Score = len(QuestionWords & TitleWords)
 
-    if Score > BestScore:
-        BestScore = Score
-        BestResult = Result
+                if Intent == "list" and Result["title"].lower().startswith("list of"):
+                    Score += 3
 
-Result = BestResult
+                if Score > BestScore:
+                    BestScore = Score
+                    BestResult = Result
+
+            Result = BestResult
+
 
 
             ArticleParameters = {
