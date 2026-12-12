@@ -171,7 +171,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
     try:
 
         Response = client.responses.create(
-            model="gpt-6.2-astra",
+            model="openai/gpt-oss-120b"
             instructions=ModeInstructions[SelectedMode],
             input=InputText,
             max_output_tokens=900
