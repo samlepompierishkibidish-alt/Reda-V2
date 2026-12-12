@@ -70,10 +70,15 @@ def improve_search_query(Question):
         Topic = re.sub(r"\b(a|an|the)\b", "", Topic).strip()
         return Topic + " structure composition"
 
-    if Intent == "list":
-        Q = re.sub(r"\b(every|all)\b", "", Q)
-        Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
-        return "list of " + Q.strip()
+if Intent == "list":
+
+    if "planet" in Q and "solar system" in Q:
+        return "planets of the Solar System"
+
+    Q = re.sub(r"\b(every|all)\b", "", Q)
+    Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
+
+    return "list of " + Q.strip()
 
     elif Intent == "causes":
         return "causes of " + Q.replace("why", "").strip()
