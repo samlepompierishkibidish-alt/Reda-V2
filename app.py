@@ -5,7 +5,6 @@ import re
 import random
 from openai import OpenAI
 
-client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
 # ==========================================
 # REDA V2 - SMART ASSISTANT
 # Made in Morocco 🇲🇦
@@ -17,7 +16,19 @@ st.title("REDA V2 🇲🇦")
 st.write("A smart assistant made in Morocco.")
 
 # ==========================================
-# 1. PERSONALITY
+# 1. OPENAI CONNECTION
+# ==========================================
+
+try:
+    client = OpenAI(
+        api_key=st.secrets["OPENAI_API_KEY"]
+    )
+except Exception:
+    client = None
+
+
+# ==========================================
+# 2. PERSONALITY
 # ==========================================
 
 Greetings = [
@@ -25,8 +36,9 @@ Greetings = [
     "good morning", "good evening"
 ]
 
+
 # ==========================================
-# 2. REDA BRAIN - INTENT DETECTION
+# 3. REDA BRAIN - INTENT DETECTION
 # ==========================================
 
 def detect_mode(Question):
@@ -72,12 +84,120 @@ def detect_mode(Question):
 
 
 # ==========================================
-# 3. SEARCH QUERY
+# 4. OPENAI AI BRAIN
+# ==========================================
+
+def ai_response(Question, SelectedMode, ExtraInformation=""):
+
+    if client is None:
+        return (
+            "I couldn't access my AI connection. "
+            "Please check the OPENAI_API_KEY secret "
+            "in Streamlit settings."
+        )
+
+    ModeInstructions = {
+
+        "Conversation": (
+            "You are REDA V2, a friendly smart assistant "
+            "made in Morocco. 🇲🇦 "
+            "Be natural, curious, helpful and conversational. "
+            "Respond directly to what the user says. "
+            "Remember the previous conversation. "
+            "Ask relevant follow-up questions when appropriate. "
+            "Avoid repetitive generic answers. "
+            "Do not pretend to be human."
+        ),
+
+        "Teacher": (
+            "You are REDA V2 in Teacher mode. "
+            "Teach clearly and step by step. "
+            "Use examples and explain difficult concepts simply. "
+            "Adapt to a school student's level. "
+            "Check understanding when appropriate. "
+            "Do not simply give unexplained answers."
+        ),
+
+        "Exercises": (
+            "You are REDA V2 in Exercises mode. "
+            "Create useful exercises about the requested subject. "
+            "Give clear instructions and appropriate difficulty. "
+            "When the student sends answers, correct them "
+            "and explain mistakes. "
+            "Do not reveal answers before the student tries."
+        ),
+
+        "Advice": (
+            "You are REDA V2 in Advice mode. "
+            "Give thoughtful, practical and age-appropriate advice. "
+            "Understand the situation before making suggestions. "
+            "Be respectful and supportive. "
+            "Do not pretend every problem has an easy solution."
+        ),
+
+        "Research": (
+            "You are REDA V2 in Research mode. "
+            "Give informative, accurate and well-organized answers. "
+            "Explain important facts clearly. "
+            "Distinguish established facts from uncertainty. "
+            "Never claim to have searched the internet "
+            "unless search information was actually provided."
+        )
+    }
+
+    PreviousMessages = st.session_state.get(
+        "messages", []
+    )[:-1][-8:]
+
+    History = ""
+
+    for Message in PreviousMessages:
+
+        History += (
+            Message["role"] + ": "
+            + Message["content"] + "\n"
+        )
+
+    InputText = (
+        "Previous conversation:\n"
+        + History
+        + "\nAdditional information:\n"
+        + ExtraInformation
+        + "\nCurrent message:\n"
+        + Question
+    )
+
+    try:
+
+        Response = client.responses.create(
+            model="gpt-6.2-astra",
+            instructions=ModeInstructions[SelectedMode],
+            input=InputText,
+            max_output_tokens=900
+        )
+
+        return Response.output_text
+
+    except Exception as Error:
+
+        st.error(
+            "OpenAI connection error: "
+            + str(Error)
+        )
+
+        return (
+            "I couldn't generate an answer right now. "
+            "Please try again."
+        )
+
+
+# ==========================================
+# 5. SEARCH QUERY
 # ==========================================
 
 def improve_search_query(Question):
 
-    Q = Question.lower().strip().rstrip("?!.")
+    Q = Question.lower().strip().rstrip("?!. ")
 
     Match = re.search(
         r"how (?:was|were|is|are) (.+?) "
@@ -106,7 +226,7 @@ def improve_search_query(Question):
 
 
 # ==========================================
-# 4. WIKIPEDIA RESEARCH
+# 6. WIKIPEDIA RESEARCH
 # ==========================================
 
 def wikipedia_search(Question):
@@ -140,8 +260,6 @@ def wikipedia_search(Question):
 
     if not Results:
         return None, None
-
-    # Find the best article
 
     StopWords = {
         "of", "in", "the", "a", "an",
@@ -180,8 +298,6 @@ def wikipedia_search(Question):
     if BestResult is None or BestScore == 0:
         return None, None
 
-    # Retrieve article
-
     ArticleParameters = {
         "action": "query",
         "prop": "extracts",
@@ -214,30 +330,37 @@ def wikipedia_search(Question):
 
 
 # ==========================================
-# 5. TEACHER MODE
+# 7. TEACHER MODE
 # ==========================================
 
 def teacher_mode(Question):
 
-    Title, Information = wikipedia_search(Question)
+    ExtraInformation = ""
 
-    if not Information:
-        return "I couldn't find a lesson about that topic."
+    try:
 
-    return (
-        f"📚 **Let's learn about {Title}!**\n\n"
-        "**Introduction**\n\n"
-        f"{Information[:2500]}\n\n"
-        "**What you should remember:**\n\n"
-        "1. Read the explanation carefully.\n"
-        "2. Identify the most important ideas.\n"
-        "3. Ask me if something is unclear.\n\n"
-        "Would you like exercises about this lesson?"
+        Title, Information = wikipedia_search(Question)
+
+        if Information:
+
+            ExtraInformation = (
+                "Possible reference material from Wikipedia: "
+                + Title + "\n"
+                + Information[:5000]
+            )
+
+    except requests.RequestException:
+        pass
+
+    return ai_response(
+        Question,
+        "Teacher",
+        ExtraInformation
     )
 
 
 # ==========================================
-# 6. EXERCISE MODE
+# 8. EXERCISE MODE
 # ==========================================
 
 def exercise_mode(Question):
@@ -259,8 +382,10 @@ def exercise_mode(Question):
 
             if Operator == "+":
                 Answer = A + B
+
             elif Operator == "-":
                 Answer = A - B
+
             else:
                 Answer = A * B
 
@@ -274,7 +399,11 @@ def exercise_mode(Question):
         Message = "📝 **Your mathematics exercises!**\n\n"
 
         for i, Exercise in enumerate(Exercises, 1):
-            Message += f"**{i}.** {Exercise['question']} = ?\n\n"
+
+            Message += (
+                f"**{i}.** "
+                f"{Exercise['question']} = ?\n\n"
+            )
 
         Message += (
             "Send your answers like this:\n"
@@ -297,6 +426,7 @@ def exercise_mode(Question):
         if len(Numbers) == len(Answers):
 
             Score = 0
+
             Feedback = "📊 **Your results:**\n\n"
 
             for i, Exercise in enumerate(Answers):
@@ -306,129 +436,64 @@ def exercise_mode(Question):
                 )
 
                 if Correct:
+
                     Score += 1
-                    Feedback += f"{i+1}. Correct! ✅\n\n"
-                else:
+
                     Feedback += (
-                        f"{i+1}. Not quite. "
-                        f"The answer is {Exercise['answer']}.\n\n"
+                        f"{i+1}. Correct! ✅\n\n"
                     )
 
-            Feedback += f"**Your score: {Score}/{len(Answers)}**"
+                else:
+
+                    Feedback += (
+                        f"{i+1}. Not quite. "
+                        f"The answer is "
+                        f"{Exercise['answer']}.\n\n"
+                    )
+
+            Feedback += (
+                f"**Your score: "
+                f"{Score}/{len(Answers)}**"
+            )
 
             del st.session_state.exercise_answers
 
             return Feedback
 
-    return (
-        "📝 **Exercise mode activated!**\n\n"
-        "Tell me the subject you want to practise.\n\n"
-        "For example:\n"
-        "- Give me mathematics exercises.\n"
-        "- Quiz me about physics.\n"
-        "- Test me on Python loops.\n\n"
-        "I can currently generate and correct basic "
-        "mathematics exercises. Other subjects need "
-        "more exercise-generation features."
+    # Other subjects use AI
+
+    return ai_response(
+        Question,
+        "Exercises"
     )
 
 
 # ==========================================
-# 7. CONVERSATION MODE
+# 9. CONVERSATION MODE
 # ==========================================
 
 def conversation_mode(Question):
 
-    Q = Question.lower().strip()
-
-    if Q in Greetings:
-        return "Hello! What's on your mind today?"
-
-    if Q in ["how are you", "how are you?"]:
-        return "I'm functioning properly! How are you doing?"
-
-    if any(word in Q for word in [
-        "i am bored", "i'm bored", "bored"
-    ]):
-        return (
-            "Let's find something interesting to talk about! "
-            "What have you been doing today?"
-        )
-
-    if any(word in Q for word in [
-        "interesting", "cool", "amazing"
-    ]):
-        return "Glad you find it interesting! What do you think about it?"
-
-    if any(word in Q for word in [
-        "sad", "upset", "stressed", "worried"
-    ]):
-        return (
-            "I'm sorry things feel difficult right now. "
-            "Would you like to tell me what's happening? "
-            "I can listen and help you think through it."
-        )
-
-    if Q in ["thank you", "thanks"]:
-        return "You're welcome! What shall we talk about next?"
-
-    return (
-        "That's interesting! Tell me a little more. "
-        "I'd like to understand what you mean."
+    return ai_response(
+        Question,
+        "Conversation"
     )
 
 
 # ==========================================
-# 8. ADVICE MODE
+# 10. ADVICE MODE
 # ==========================================
 
 def advice_mode(Question):
 
-    Q = Question.lower()
-
-    if any(word in Q for word in [
-        "school", "study", "homework", "exam"
-    ]):
-        return (
-            "📚 **My advice:**\n\n"
-            "1. Start with the most important task.\n"
-            "2. Divide large tasks into smaller steps.\n"
-            "3. Take short breaks.\n"
-            "4. Review what you learned.\n\n"
-            "Remember: progress matters more than perfection!"
-        )
-
-    if any(word in Q for word in [
-        "friend", "friendship", "argument"
-    ]):
-        return (
-            "💡 **My advice:**\n\n"
-            "Try to understand both sides of the situation. "
-            "Communicate calmly and respectfully. "
-            "If someone is treating you badly, speak with "
-            "a trusted person."
-        )
-
-    if any(word in Q for word in [
-        "programming", "coding", "code", "developer"
-    ]):
-        return (
-            "💻 **My advice:**\n\n"
-            "Build small projects, practise regularly, "
-            "and understand your mistakes instead of "
-            "just copying solutions. Debugging is part "
-            "of learning!"
-        )
-
-    return (
-        "💡 I can help you think through your situation.\n\n"
-        "Tell me what happened, what you are trying to decide, "
-        "and what makes the decision difficult."
+    return ai_response(
+        Question,
+        "Advice"
     )
 
 
 # ==========================================
-# 9. EMERGENCY MODE
+# 11. EMERGENCY MODE
 # ==========================================
 
 def emergency_mode(Question):
@@ -451,7 +516,7 @@ def emergency_mode(Question):
 
 
 # ==========================================
-# 10. REDA BRAIN - MAIN SYSTEM
+# 12. REDA BRAIN - MAIN SYSTEM
 # ==========================================
 
 def reda_chat(Question, SelectedMode):
@@ -468,6 +533,7 @@ def reda_chat(Question, SelectedMode):
     # Personality
 
     if Q in Greetings:
+
         return random.choice([
             "Hello! How can I help you?",
             "Greetings! REDA V2 is ready!",
@@ -475,15 +541,21 @@ def reda_chat(Question, SelectedMode):
         ])
 
     if Q in ["who are you", "who are you?"]:
-        return "I am REDA V2, a smart assistant made in Morocco! 🇲🇦"
+
+        return (
+            "I am REDA V2, "
+            "a smart assistant made in Morocco! 🇲🇦"
+        )
 
     if Q in ["what is your name", "what's your name"]:
+
         return "My name is REDA V2!"
 
     if Q in ["thank you", "thanks"]:
+
         return "You're welcome! Happy to help."
 
-    # Mathematics
+    # Mathematics calculator
 
     Pattern = (
         r"(\d+(?:\.\d+)?)\s*"
@@ -517,7 +589,10 @@ def reda_chat(Question, SelectedMode):
 
     # Remember previous topic
 
-    if Q in ["what were we talking about?", "what is our topic?"]:
+    if Q in [
+        "what were we talking about?",
+        "what is our topic?"
+    ]:
 
         Topic = st.session_state.get("last_topic")
 
@@ -550,28 +625,38 @@ def reda_chat(Question, SelectedMode):
         Title, Information = wikipedia_search(Question)
 
         if not Information:
-            return "I couldn't find relevant information."
+            return ai_response(Question, "Research")
 
         st.session_state.last_topic = Title
 
-        return (
-            f"🔎 **I found information about {Title}.**\n\n"
-            f"{Information[:3500]}\n\n"
-            "Source: Wikipedia"
+        ExtraInformation = (
+            "Wikipedia article title: "
+            + Title
+            + "\n\nArticle information:\n"
+            + Information[:8000]
+            + "\n\nUse this material to answer the user's "
+            "research question. Do not invent facts. "
+            "Mention that the material comes from Wikipedia."
         )
+
+        Answer = ai_response(
+            Question,
+            "Research",
+            ExtraInformation
+        )
+
+        return Answer + "\n\nSource: Wikipedia"
 
     except requests.RequestException:
-        return (
-            "I couldn't connect to Wikipedia. "
-            "Please check your internet connection."
-        )
 
-    except (KeyError, ValueError, TypeError):
-        return "I couldn't understand the information received."
+        return ai_response(
+            Question,
+            "Research"
+        )
 
 
 # ==========================================
-# 11. CHAT INTERFACE
+# 13. CHAT INTERFACE
 # ==========================================
 
 if "messages" not in st.session_state:
@@ -621,12 +706,18 @@ if Question:
     with st.chat_message("user"):
         st.markdown(Question)
 
-    Answer = reda_chat(Question, SelectedMode)
+    with st.chat_message("assistant"):
+
+        with st.spinner("REDA is thinking..."):
+
+            Answer = reda_chat(
+                Question,
+                SelectedMode
+            )
+
+        st.markdown(Answer)
 
     st.session_state.messages.append({
         "role": "assistant",
         "content": Answer
     })
-
-    with st.chat_message("assistant"):
-        st.markdown(Answer)
