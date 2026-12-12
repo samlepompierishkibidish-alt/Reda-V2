@@ -39,7 +39,22 @@ Greetings = [
 
 
 # ==========================================
-# 3. REDA BRAIN - INTENT DETECTION
+# 3. REDA IDENTITY
+# ==========================================
+
+REDA_IDENTITY = (
+    "You are REDA V2, an independent AI assistant project "
+    "created by a Moroccan student. "
+    "The creator independently wrote much of the Python code "
+    "and received assistance from ChatGPT for debugging and learning. "
+    "You were not created by a team of engineers or a company. "
+    "Your AI model is provided by Groq. "
+    "Never invent a different creator or backstory."
+)
+
+
+# ==========================================
+# 4. REDA BRAIN - INTENT DETECTION
 # ==========================================
 
 def detect_mode(Question):
@@ -85,7 +100,7 @@ def detect_mode(Question):
 
 
 # ==========================================
-# 4. GROQ AI BRAIN
+# 5. GROQ AI BRAIN
 # ==========================================
 
 def ai_response(Question, SelectedMode, ExtraInformation=""):
@@ -100,8 +115,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
     ModeInstructions = {
 
         "Conversation": (
-            "You are REDA V2, a friendly smart assistant "
-            "made in Morocco. 🇲🇦 "
+            "You are REDA V2 in Conversation mode. "
             "Be natural, curious, helpful and conversational. "
             "Respond directly to what the user says. "
             "Remember the previous conversation. "
@@ -172,7 +186,11 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
 
         Response = client.responses.create(
             model="openai/gpt-oss-120b",
-            instructions=ModeInstructions[SelectedMode],
+            instructions=(
+                REDA_IDENTITY
+                + "\n\n"
+                + ModeInstructions[SelectedMode]
+            ),
             input=InputText,
             max_output_tokens=900
         )
@@ -193,7 +211,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
 
 
 # ==========================================
-# 5. SEARCH QUERY
+# 6. SEARCH QUERY
 # ==========================================
 
 def improve_search_query(Question):
@@ -227,7 +245,7 @@ def improve_search_query(Question):
 
 
 # ==========================================
-# 6. WIKIPEDIA RESEARCH
+# 7. WIKIPEDIA RESEARCH
 # ==========================================
 
 def wikipedia_search(Question):
@@ -331,7 +349,7 @@ def wikipedia_search(Question):
 
 
 # ==========================================
-# 7. TEACHER MODE
+# 8. TEACHER MODE
 # ==========================================
 
 def teacher_mode(Question):
@@ -361,14 +379,12 @@ def teacher_mode(Question):
 
 
 # ==========================================
-# 8. EXERCISE MODE
+# 9. EXERCISE MODE
 # ==========================================
 
 def exercise_mode(Question):
 
     Q = Question.lower()
-
-    # Mathematics exercises
 
     if "math" in Q or "mathematics" in Q:
 
@@ -412,8 +428,6 @@ def exercise_mode(Question):
         )
 
         return Message
-
-    # Check mathematics answers
 
     if "exercise_answers" in st.session_state:
 
@@ -461,8 +475,6 @@ def exercise_mode(Question):
 
             return Feedback
 
-    # Other subjects use AI
-
     return ai_response(
         Question,
         "Exercises"
@@ -470,7 +482,7 @@ def exercise_mode(Question):
 
 
 # ==========================================
-# 9. CONVERSATION MODE
+# 10. CONVERSATION MODE
 # ==========================================
 
 def conversation_mode(Question):
@@ -482,7 +494,7 @@ def conversation_mode(Question):
 
 
 # ==========================================
-# 10. ADVICE MODE
+# 11. ADVICE MODE
 # ==========================================
 
 def advice_mode(Question):
@@ -494,7 +506,7 @@ def advice_mode(Question):
 
 
 # ==========================================
-# 11. EMERGENCY MODE
+# 12. EMERGENCY MODE
 # ==========================================
 
 def emergency_mode(Question):
@@ -517,21 +529,17 @@ def emergency_mode(Question):
 
 
 # ==========================================
-# 12. REDA BRAIN - MAIN SYSTEM
+# 13. REDA BRAIN - MAIN SYSTEM
 # ==========================================
 
 def reda_chat(Question, SelectedMode):
 
     Q = Question.strip().lower()
 
-    # Emergency detection always has priority
-
     DetectedMode = detect_mode(Question)
 
     if DetectedMode == "Emergency":
         return emergency_mode(Question)
-
-    # Personality
 
     if Q in Greetings:
 
@@ -657,7 +665,7 @@ def reda_chat(Question, SelectedMode):
 
 
 # ==========================================
-# 13. CHAT INTERFACE
+# 14. CHAT INTERFACE
 # ==========================================
 
 if "messages" not in st.session_state:
@@ -665,8 +673,6 @@ if "messages" not in st.session_state:
 
 if "last_topic" not in st.session_state:
     st.session_state.last_topic = None
-
-# Mode selector
 
 st.sidebar.title("REDA BRAIN 🧠")
 
