@@ -1,113 +1,176 @@
-from supabase import create_client
+
 import streamlit as st
 import requests
 import re
 import random
 from openai import OpenAI
-supabase = create_client(
-    st.secrets["SUPABASE_URL"],
-    st.secrets["SUPABASE_KEY"]
-)
-st.title("REDA V2 - Account")
+from supabase import create_client
 
-email = st.text_input("Email")
-password = st.text_input("Password", type="password")
 
-if st.button("Sign Up"):
-    try:
-        result = supabase.auth.sign_up({
-            "email": email,
-            "password": password
-        })
-        st.success("Account created! Check your email if confirmation is required.")
-    except Exception as e:
-        st.error(f"Sign up failed: {e}")
-
-if st.button("Log In"):
-    try:
-        result = supabase.auth.sign_in_with_password({
-            "email": email,
-            "password": password
-        })
-        st.success("Logged in successfully!")
-    except Exception as e:
-        st.error(f"Login failed: {e}")
-try:
-    supabase.table("saved_chats").select("id").limit(1).execute()
-    st.success("REDA Memory connected!")
-except Exception as e:
-    st.error(f"Memory connection failed: {e}")
 # ==========================================
-# REDA V2 - PAGE CONFIGURATION
+# PAGE CONFIGURATION
 # ==========================================
 
 st.set_page_config(page_title="REDA V2 🇲🇦")
 
 
 # ==========================================
-# REDA V2 - MEMORY SYSTEM
+# SUPABASE CONNECTION
 # ==========================================
 
-if "saved_chats" not in st.session_state:
-    st.session_state.saved_chats = {}
+if "supabase_client" not in st.session_state:
+
+    st.session_state.supabase_client = create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
+
+supabase = st.session_state.supabase_client
+
+
+# ==========================================
+# ACCOUNT SYSTEM
+# ==========================================
+
+if "user_id" not in st.session_state:
+    st.session_state.user_id = None
+
+if "user_email" not in st.session_state:
+    st.session_state.user_email = None
 
 if "current_chat" not in st.session_state:
     st.session_state.current_chat = []
 
-if "chat_number" not in st.session_state:
-    st.session_state.chat_number = 1
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+if "saved_chats" not in st.session_state:
+    st.session_state.saved_chats = []
 
 
-def save_chat():
+def load_saved_chats():
 
-    if not st.session_state.current_chat:
-        return False
-
-    chat_name = f"Chat {st.session_state.chat_number}"
-
-    st.session_state.saved_chats[chat_name] = (
-        st.session_state.current_chat.copy()
+    Result = (
+        supabase.table("saved_chats")
+        .select("*")
+        .eq("user_id", st.session_state.user_id)
+        .order("created_at", desc=True)
+        .execute()
     )
 
-    st.session_state.chat_number += 1
-
-    return True
+    st.session_state.saved_chats = Result.data
 
 
 # ==========================================
-# REDA V2 - SMART ASSISTANT
-# Made in Morocco 🇲🇦
+# SIGN UP AND LOGIN
 # ==========================================
 
-st.title("REDA V2 🇲🇦")
-st.write("A smart assistant made in Morocco.")
+if st.session_state.user_id is None:
+
+    st.title("REDA V2 🇲🇦")
+    st.subheader("Welcome! Create an account or log in.")
+
+    email = st.text_input("Email")
+
+    password = st.text_input(
+        "Password",
+        type="password"
+    )
+
+    tab_signup, tab_login = st.tabs(
+        ["Sign Up", "Log In"]
+    )
+
+    with tab_signup:
+
+        if st.button("Create Account"):
+
+            if not email or not password:
+
+                st.warning("Enter your email and password.")
+
+            else:
+
+                try:
+
+                    result = supabase.auth.sign_up({
+                        "email": email,
+                        "password": password
+                    })
+
+                    if result.session:
+
+                        st.session_state.user_id = result.user.id
+                        st.session_state.user_email = email
+
+                        load_saved_chats()
+
+                        st.success("Account created!")
+                        st.rerun()
+
+                    else:
+
+                        st.success(
+                            "Account created! "
+                            "Check your email to confirm it, "
+                            "then log in."
+                        )
+
+                except Exception as Error:
+
+                    st.error(f"Sign up failed: {Error}")
+
+    with tab_login:
+
+        if st.button("Log In"):
+
+            if not email or not password:
+
+                st.warning("Enter your email and password.")
+
+            else:
+
+                try:
+
+                    result = supabase.auth.sign_in_with_password({
+                        "email": email,
+                        "password": password
+                    })
+
+                    st.session_state.user_id = result.user.id
+                    st.session_state.user_email = email
+
+                    load_saved_chats()
+
+                    st.success("Logged in successfully!")
+
+                    st.rerun()
+
+                except Exception as Error:
+
+                    st.error(f"Login failed: {Error}")
+
+    st.stop()
 
 
 # ==========================================
-# 1. GROQ CONNECTION
+# GROQ CONNECTION
 # ==========================================
 
 try:
+
     client = OpenAI(
         api_key=st.secrets["GROQ_API_KEY"],
         base_url="https://api.groq.com/openai/v1"
     )
+
 except Exception:
+
     client = None
 
 
 # ==========================================
-# 2. PERSONALITY
-# ==========================================
-
-Greetings = [
-    "hello", "hi", "hey",
-    "good morning", "good evening"
-]
-
-
-# ==========================================
-# 3. REDA IDENTITY
+# REDA IDENTITY
 # ==========================================
 
 REDA_IDENTITY = (
@@ -122,7 +185,84 @@ REDA_IDENTITY = (
 
 
 # ==========================================
-# 4. REDA BRAIN - INTENT DETECTION
+# PERSONALITY
+# ==========================================
+
+Greetings = [
+    "hello", "hi", "hey",
+    "good morning", "good evening"
+]
+
+
+# ==========================================
+# MEMORY SYSTEM - SUPABASE
+# ==========================================
+
+def save_chat():
+
+    if not st.session_state.current_chat:
+        return False
+
+    chat_name = (
+        f"Chat {len(st.session_state.saved_chats) + 1}"
+    )
+
+    try:
+
+        supabase.table("saved_chats").insert({
+
+            "user_id": st.session_state.user_id,
+
+            "chat_name": chat_name,
+
+            "messages": st.session_state.current_chat
+
+        }).execute()
+
+        load_saved_chats()
+
+        st.session_state.current_chat = []
+        st.session_state.messages = []
+
+        return True
+
+    except Exception as Error:
+
+        st.error(f"Could not save chat: {Error}")
+
+        return False
+
+
+def load_chat(ChatID):
+
+    try:
+
+        Result = (
+            supabase.table("saved_chats")
+            .select("*")
+            .eq("id", ChatID)
+            .eq("user_id", st.session_state.user_id)
+            .single()
+            .execute()
+        )
+
+        ChatMessages = Result.data["messages"]
+
+        st.session_state.messages = ChatMessages.copy()
+
+        st.session_state.current_chat = ChatMessages.copy()
+
+        st.success("Conversation loaded!")
+
+        st.rerun()
+
+    except Exception as Error:
+
+        st.error(f"Could not load chat: {Error}")
+
+
+# ==========================================
+# 1. INTENT DETECTION
 # ==========================================
 
 def detect_mode(Question):
@@ -168,16 +308,16 @@ def detect_mode(Question):
 
 
 # ==========================================
-# 5. GROQ AI BRAIN
+# 2. GROQ AI BRAIN
 # ==========================================
 
 def ai_response(Question, SelectedMode, ExtraInformation=""):
 
     if client is None:
+
         return (
             "I couldn't access my AI connection. "
-            "Please check the GROQ_API_KEY secret "
-            "in Streamlit settings."
+            "Please check the GROQ_API_KEY secret."
         )
 
     ModeInstructions = {
@@ -267,19 +407,13 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
 
     except Exception as Error:
 
-        st.error(
-            "Groq connection error: "
-            + str(Error)
-        )
+        st.error("Groq connection error: " + str(Error))
 
-        return (
-            "I couldn't generate an answer right now. "
-            "Please try again."
-        )
+        return "I couldn't generate an answer right now. Please try again."
 
 
 # ==========================================
-# 6. SEARCH QUERY
+# 3. SEARCH QUERY
 # ==========================================
 
 def improve_search_query(Question):
@@ -313,7 +447,7 @@ def improve_search_query(Question):
 
 
 # ==========================================
-# 7. WIKIPEDIA RESEARCH
+# 4. WIKIPEDIA RESEARCH
 # ==========================================
 
 def wikipedia_search(Question):
@@ -417,7 +551,7 @@ def wikipedia_search(Question):
 
 
 # ==========================================
-# 8. TEACHER MODE
+# 5. TEACHER MODE
 # ==========================================
 
 def teacher_mode(Question):
@@ -447,7 +581,7 @@ def teacher_mode(Question):
 
 
 # ==========================================
-# 9. EXERCISE MODE
+# 6. EXERCISE MODE
 # ==========================================
 
 def exercise_mode(Question):
@@ -522,9 +656,7 @@ def exercise_mode(Question):
 
                     Score += 1
 
-                    Feedback += (
-                        f"{i+1}. Correct! ✅\n\n"
-                    )
+                    Feedback += f"{i+1}. Correct! ✅\n\n"
 
                 else:
 
@@ -550,7 +682,7 @@ def exercise_mode(Question):
 
 
 # ==========================================
-# 10. CONVERSATION MODE
+# 7. CONVERSATION MODE
 # ==========================================
 
 def conversation_mode(Question):
@@ -562,7 +694,7 @@ def conversation_mode(Question):
 
 
 # ==========================================
-# 11. ADVICE MODE
+# 8. ADVICE MODE
 # ==========================================
 
 def advice_mode(Question):
@@ -574,7 +706,7 @@ def advice_mode(Question):
 
 
 # ==========================================
-# 12. EMERGENCY MODE
+# 9. EMERGENCY MODE
 # ==========================================
 
 def emergency_mode(Question):
@@ -597,7 +729,7 @@ def emergency_mode(Question):
 
 
 # ==========================================
-# 13. REDA BRAIN - MAIN SYSTEM
+# 10. REDA BRAIN - MAIN SYSTEM
 # ==========================================
 
 def reda_chat(Question, SelectedMode):
@@ -632,8 +764,6 @@ def reda_chat(Question, SelectedMode):
 
         return "You're welcome! Happy to help."
 
-    # Mathematics calculator
-
     Pattern = (
         r"(\d+(?:\.\d+)?)\s*"
         r"(times|multiplied by|plus|minus|divided by|\*|\+|-|/)"
@@ -664,8 +794,6 @@ def reda_chat(Question, SelectedMode):
 
             return str(A / B)
 
-    # Remember previous topic
-
     if Q in [
         "what were we talking about?",
         "what is our topic?"
@@ -677,8 +805,6 @@ def reda_chat(Question, SelectedMode):
             return f"We were discussing {Topic}."
 
         return "We haven't discussed a topic yet!"
-
-    # Choose the mode
 
     if SelectedMode == "Teacher":
         return teacher_mode(Question)
@@ -694,8 +820,6 @@ def reda_chat(Question, SelectedMode):
 
     if SelectedMode == "Emergency":
         return emergency_mode(Question)
-
-    # Research mode
 
     try:
 
@@ -733,17 +857,15 @@ def reda_chat(Question, SelectedMode):
 
 
 # ==========================================
-# 14. CHAT INTERFACE
+# 11. CHAT INTERFACE
 # ==========================================
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
 
 if "last_topic" not in st.session_state:
     st.session_state.last_topic = None
 
+st.title("REDA V2 🇲🇦")
 
-# Sidebar
+st.write("A smart assistant made in Morocco.")
 
 st.sidebar.title("REDA BRAIN 🧠")
 
@@ -764,17 +886,66 @@ st.sidebar.write(
 )
 
 
-# Memory sidebar
+# ==========================================
+# SAVED CONVERSATIONS
+# ==========================================
 
 st.sidebar.title("🧠 REDA Memory")
 
 st.sidebar.subheader("Saved Conversations")
 
-for ChatName in st.session_state.saved_chats:
-    st.sidebar.write(ChatName)
+if st.session_state.saved_chats:
+
+    ChatOptions = {
+        f"{Chat['chat_name']} — {Chat['created_at'][:10]} — ID {Chat['id']}":
+        Chat["id"]
+        for Chat in st.session_state.saved_chats
+    }
+
+    SelectedChat = st.sidebar.selectbox(
+        "Choose a saved conversation:",
+        list(ChatOptions.keys())
+    )
+
+    if st.sidebar.button("📂 Load Chat"):
+
+        load_chat(ChatOptions[SelectedChat])
+
+else:
+
+    st.sidebar.info("No saved conversations yet.")
 
 
-# Display conversation history
+# ==========================================
+# ACCOUNT INFORMATION
+# ==========================================
+
+st.sidebar.write("---")
+
+st.sidebar.write(
+    "Logged in as: "
+    + st.session_state.user_email
+)
+
+if st.sidebar.button("Log Out"):
+
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    st.session_state.user_id = None
+    st.session_state.user_email = None
+    st.session_state.current_chat = []
+    st.session_state.messages = []
+    st.session_state.saved_chats = []
+
+    st.rerun()
+
+
+# ==========================================
+# DISPLAY CONVERSATION
+# ==========================================
 
 for Message in st.session_state.messages:
 
@@ -782,7 +953,9 @@ for Message in st.session_state.messages:
         st.markdown(Message["content"])
 
 
-# User input
+# ==========================================
+# USER INPUT
+# ==========================================
 
 Question = st.chat_input("Talk to REDA...")
 
@@ -808,8 +981,6 @@ if Question:
 
         st.markdown(Answer)
 
-    # Save messages to current conversation
-
     st.session_state.current_chat.append({
         "role": "user",
         "content": Question
@@ -826,13 +997,17 @@ if Question:
     })
 
 
-# Save Chat button
+# ==========================================
+# SAVE CHAT BUTTON
+# ==========================================
 
 if st.button("💾 Save Chat"):
 
     if save_chat():
 
-        st.success("Chat saved successfully!")
+        st.success("Conversation saved permanently!")
+
+        st.rerun()
 
     else:
 
