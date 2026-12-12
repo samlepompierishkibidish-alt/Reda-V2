@@ -23,6 +23,7 @@ Greetings = [
     "good morning", "good evening"
 ]
 
+
 def detect_intent(Question):
     Q = Question.lower().strip()
 
@@ -55,7 +56,6 @@ def detect_intent(Question):
 # ==========================================
 # 2. IMPROVE SEARCH QUERY
 # ==========================================
-
 
 def improve_search_query(Question):
     Q = Question.lower().strip()
@@ -93,7 +93,6 @@ def improve_search_query(Question):
         return Q + " explanation"
 
     return Question
-
 
 
 # ==========================================
@@ -219,7 +218,6 @@ def wikipedia_search(Question):
     return "I found the article, but it contains no information."
 
 
-
 # ==========================================
 # 4. REDA CHAT - CONVERSATION SYSTEM
 # ==========================================
@@ -230,6 +228,7 @@ def extract_topic(Question):
 
     # Extract the subject from questions like:
     # What is the capital of Morocco?
+
     Match = re.search(
         r"\b(?:of|about)\s+(.+)$",
         Q,
@@ -240,6 +239,7 @@ def extract_topic(Question):
         return Match.group(1).strip()
 
     # Remove common question beginnings
+
     Q = re.sub(
         r"^(tell me about|information about|describe|explain)\s+",
         "",
@@ -422,6 +422,10 @@ def reda_chat(Question):
     except requests.RequestException as Error:
         return f"Connection error: {Error}"
 
+    except (KeyError, ValueError, TypeError):
+        return "I couldn't understand the information received."
+
+
 # ==========================================
 # 5. CHAT INTERFACE
 # ==========================================
@@ -465,7 +469,3 @@ if Question:
 
     with st.chat_message("assistant"):
         st.markdown(Answer)
-
-    except (KeyError, ValueError, TypeError):
-        return "I couldn't understand the information received."
-
