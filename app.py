@@ -220,7 +220,26 @@ def reda_chat(Question):
 
             Result = BestResult
 
+            for Page in Pages.values():
+                Information = Page.get(
+                    "extract", "No information found."
+                )
+                Title = Page["title"]
 
+                if Intent == "list":
+                    Links = get_wikipedia_links(Page["pageid"])
+
+                    if Links:
+                        Information = "\n".join(
+                            f"- {Link}" for Link in Links
+                        )
+
+                if Information:
+                    return (
+                        f"I found information about {Title}.\n\n"
+                        f"Here is what I learned:\n{Information}\n\n"
+                        "Source: Wikipedia"
+                    )
 
             ArticleParameters = {
                 "action": "query",
@@ -241,26 +260,6 @@ def reda_chat(Question):
             ArticleData = ArticleResponse.json()
             Pages = ArticleData["query"]["pages"]
 
-            for Page in Pages.values():
-          Information = Page.get(
-    "extract", "No information found."
-)
-Title = Page["title"]
-
-if Intent == "list":
-    Links = get_wikipedia_links(Page["pageid"])
-
-    if Links:
-        Information = "\n".join(
-            f"- {Link}" for Link in Links
-        )
-
-if Information:
-    return (
-        f"I found information about {Title}.\n\n"
-        f"Here is what I learned:\n{Information}\n\n"
-        "Source: Wikipedia"
-    )
             return "I found the article, but it has no introduction."
 
         return "I couldn't find reliable information about that."
