@@ -12,6 +12,22 @@ st.write("A smart assistant made in Morocco.")
 Greetings = ["hello", "hi", "hey", "good morning", "good evening"]
 def improve_search_query(Question):
     Q = Question.lower().strip()
+    Intent = detect_intent(Question)
+
+    if Intent == "list":
+        Q = re.sub(r"\b(every|all|list|names of)\b", "", Q)
+        return "list of " + Q.strip()
+
+    elif Intent == "causes":
+        return "causes of " + Q.replace("why", "").strip()
+
+    elif Intent == "comparison":
+        return Q + " comparison"
+
+    elif Intent == "explanation":
+        return Q + " explanation"
+
+    return Question
 
     Match = re.search(
         r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\s*\??$",
