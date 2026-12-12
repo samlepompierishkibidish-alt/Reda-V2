@@ -422,11 +422,32 @@ def reda_chat(Question):
     except requests.RequestException as Error:
         return f"Connection error: {Error}"
 
-    except (KeyError, ValueError, TypeError):
-        return "I couldn't understand the information received."
-        Question = st.chat_input("Ask REDA something...")
+# ==========================================
+# 5. CHAT INTERFACE
+# ==========================================
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+if "last_topic" not in st.session_state:
+    st.session_state.last_topic = None
+
+if "last_question" not in st.session_state:
+    st.session_state.last_question = None
+
+# Display conversation history
+
+for message in st.session_state.messages:
+
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+# User input
+
+Question = st.chat_input("Ask REDA something...")
 
 if Question:
+
     st.session_state.messages.append({
         "role": "user",
         "content": Question
@@ -444,3 +465,7 @@ if Question:
 
     with st.chat_message("assistant"):
         st.markdown(Answer)
+
+    except (KeyError, ValueError, TypeError):
+        return "I couldn't understand the information received."
+
