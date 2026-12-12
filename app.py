@@ -14,8 +14,21 @@ def improve_search_query(Question):
     Q = Question.lower().strip()
     Intent = detect_intent(Question)
 
+    # Questions about composition
+    Match = re.search(
+        r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\s*\??$",
+        Q
+    )
+
+    if Match:
+        Topic = Match.group(1)
+        Topic = re.sub(r"\b(a|an|the)\b", "", Topic).strip()
+        return Topic + " structure composition"
+
+    # List requests
     if Intent == "list":
-        Q = re.sub(r"\b(every|all|list|names of)\b", "", Q)
+        Q = re.sub(r"\b(every|all)\b", "", Q)
+        Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
         return "list of " + Q.strip()
 
     elif Intent == "causes":
@@ -122,8 +135,6 @@ def reda_chat(Question):
 
     SearchQuery = improve_search_query(Question)
 
-    if Intent == "list":
-        SearchQuery = "list of " + Question.lower().replace("every", "").replace("all", "").strip()
 
     Parameters = {
         "action": "query",
