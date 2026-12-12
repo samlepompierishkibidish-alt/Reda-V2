@@ -160,8 +160,8 @@ def reda_chat(Question):
         st.write([Result["title"] for Result in Results])
 
         if Results:
-     
-        if Results:
+            BestResult = Results[0]
+            BestScore = -1
 
             QuestionWords = set(Question.lower().split())
 
