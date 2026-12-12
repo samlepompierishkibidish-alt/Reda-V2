@@ -23,8 +23,8 @@ Greetings = [
     "good morning", "good evening"
 ]
 
-
 def detect_intent(Question):
+
     Q = Question.lower().strip()
 
     if any(word in Q for word in [
@@ -43,7 +43,8 @@ def detect_intent(Question):
         return "comparison"
 
     elif any(word in Q for word in [
-        "explain", "how does", "how do"
+        "explain", "how does", "how do",
+        "how was", "how were", "how is"
     ]):
         return "explanation"
 
@@ -54,45 +55,81 @@ def detect_intent(Question):
 
 
 # ==========================================
-# 2. IMPROVE SEARCH QUERY
+# 2. UNDERSTAND THE SEARCH QUESTION
 # ==========================================
 
 def improve_search_query(Question):
-    Q = Question.lower().strip()
-    Intent = detect_intent(Question)
 
-    # Questions about composition
+    Q = Question.lower().strip()
+    Q = Q.rstrip("?.!")
+
+    # Example:
+    # How was the Burj Khalifa built?
+    # becomes:
+    # burj khalifa construction
+
     Match = re.search(
-        r"(?:what is\s+)?(.+?)\s+(?:is\s+)?made of(?:\s+what)?\s*\??$",
+        r"how (?:was|were|is|are) (.+?) "
+        r"(?:built|made|constructed)",
         Q
     )
 
     if Match:
-        Topic = Match.group(1)
-        Topic = re.sub(r"\b(a|an|the)\b", "", Topic).strip()
-        return Topic + " structure composition"
+        return Match.group(1).strip() + " construction"
 
-    # List requests
+    # Example:
+    # Tell me about Morocco
+    # becomes:
+    # morocco
+
+    Q = re.sub(
+        r"^(tell me about|information about|"
+        r"give me information about|describe)\s+",
+        "",
+        Q
+    )
+
+    # Remove common question beginnings
+
+    Q = re.sub(
+        r"^(what is|what are|who is|who are)\s+",
+        "",
+        Q
+    )
+
+    Q = re.sub(
+        r"^(where is|where are|when was|when were)\s+",
+        "",
+        Q
+    )
+
+    Intent = detect_intent(Question)
+
     if Intent == "list":
 
-        if "planet" in Q and "solar system" in Q:
-            return "planets of the Solar System"
-
         Q = re.sub(r"\b(every|all)\b", "", Q)
-        Q = re.sub(r"\blist\s+of\b|\bnames\s+of\b", "", Q)
+        Q = re.sub(
+            r"\blist\s+of\b|\bnames\s+of\b",
+            "",
+            Q
+        )
 
         return "list of " + Q.strip()
 
     elif Intent == "causes":
-        return "causes of " + Q.replace("why", "").strip()
+
+        Q = re.sub(r"\bwhy\b", "", Q)
+        return "causes of " + Q.strip()
 
     elif Intent == "comparison":
+
         return Q + " comparison"
 
     elif Intent == "explanation":
+
         return Q + " explanation"
 
-    return Question
+    return Q.strip()
 
 
 # ==========================================
@@ -108,13 +145,14 @@ def wikipedia_search(Question):
     }
 
     Intent = detect_intent(Question)
+
     SearchQuery = improve_search_query(Question)
 
     Parameters = {
         "action": "query",
         "list": "search",
         "srsearch": SearchQuery,
-        "srlimit": 5,
+        "srlimit": 10,
         "format": "json"
     }
 
@@ -131,22 +169,29 @@ def wikipedia_search(Question):
     Results = Data["query"]["search"]
 
     if not Results:
-        return "I couldn't find information about that."
+        return "I couldn't find information about that topic."
 
-    # Select the most relevant search result
-
-    QuestionWords = set(
-        re.findall(r"\b\w+\b", Question.lower())
-    )
+    # --------------------------------------
+    # Select the most relevant article
+    # --------------------------------------
 
     StopWords = {
         "of", "in", "the", "a", "an",
-        "is", "are", "list", "every", "all"
+        "is", "are", "was", "were",
+        "what", "how", "who", "when",
+        "where", "why", "about", "tell",
+        "me", "and", "or", "to", "for",
+        "all", "every", "list", "built",
+        "made", "does", "do"
     }
 
-    QuestionWords = {
+    SearchWords = set(
+        re.findall(r"\b\w+\b", SearchQuery.lower())
+    )
+
+    SearchWords = {
         word.rstrip("s")
-        for word in QuestionWords
+        for word in SearchWords
         if word not in StopWords
     }
 
@@ -167,10 +212,16 @@ def wikipedia_search(Question):
             for word in TitleWords
         }
 
-        Score = len(QuestionWords & TitleWords)
+        Score = len(SearchWords & TitleWords)
 
-        if Intent == "list" and Result["title"].lower().startswith("list of"):
-            Score += 3
+        # Give a bonus to titles containing the main topic
+
+        if SearchWords and SearchWords.issubset(TitleWords):
+            Score += 5
+
+        if Intent == "list":
+            if Result["title"].lower().startswith("list of"):
+                Score += 3
 
         if Score > BestScore:
             BestScore = Score
@@ -178,7 +229,10 @@ def wikipedia_search(Question):
 
     if BestResult is None or BestScore == 0:
         return "I couldn't find a relevant article."
-    # Retrieve the full article
+
+    # --------------------------------------
+    # Retrieve the article
+    # --------------------------------------
 
     ArticleParameters = {
         "action": "query",
@@ -186,7 +240,7 @@ def wikipedia_search(Question):
         "pageids": BestResult["pageid"],
         "exintro": False,
         "explaintext": True,
-        "exchars": 10000,
+        "exchars": 15000,
         "format": "json"
     }
 
@@ -204,32 +258,125 @@ def wikipedia_search(Question):
 
     for Page in Pages.values():
 
-        Information = Page.get(
-            "extract", "No information found."
+        Information = Page.get("extract", "")
+        Title = Page.get("title", "Unknown topic")
+
+        if not Information:
+            continue
+
+        # ----------------------------------
+        # Find paragraphs relevant to question
+        # ----------------------------------
+
+        Paragraphs = re.split(
+            r"\n\s*\n",
+            Information
         )
 
-        Title = Page["title"]
-
-        if Information:
-            return (
-                f"I found information about {Title}.\n\n"
-                f"Here is what I learned:\n{Information}\n\n"
-                "Source: Wikipedia"
+        QuestionWords = set(
+            re.findall(
+                r"\b\w+\b",
+                Question.lower()
             )
+        )
+
+        QuestionWords -= StopWords
+
+        ScoredParagraphs = []
+
+        for Paragraph in Paragraphs:
+
+            Paragraph = Paragraph.strip()
+
+            if len(Paragraph) < 100:
+                continue
+
+            ParagraphWords = set(
+                re.findall(
+                    r"\b\w+\b",
+                    Paragraph.lower()
+                )
+            )
+
+            Score = len(
+                QuestionWords & ParagraphWords
+            )
+
+            # Construction-related questions
+
+            if "construction" in SearchQuery:
+                ConstructionWords = {
+                    "construction", "built",
+                    "building", "concrete",
+                    "engineer", "design",
+                    "tower", "architect",
+                    "steel", "foundation"
+                }
+
+                Score += len(
+                    ConstructionWords & ParagraphWords
+                )
+
+            ScoredParagraphs.append(
+                (Score, Paragraph)
+            )
+
+        # Sort the most relevant paragraphs first
+
+        ScoredParagraphs.sort(
+            key=lambda Item: Item[0],
+            reverse=True
+        )
+
+        RelevantParagraphs = [
+            Paragraph
+            for Score, Paragraph in ScoredParagraphs[:3]
+            if Score > 0
+        ]
+
+        if not RelevantParagraphs:
+            RelevantParagraphs = Paragraphs[:3]
+
+        Answer = "\n\n".join(
+            RelevantParagraphs
+        )
+
+        # Keep the response readable
+
+        Answer = Answer[:3500]
+
+        return (
+            f"I found information about {Title}.\n\n"
+            f"{Answer}\n\n"
+            "Source: Wikipedia"
+        )
 
     return "I found the article, but it contains no information."
 
 
 # ==========================================
-# 4. REDA CHAT - CONVERSATION SYSTEM
+# 4. CONVERSATION MEMORY
 # ==========================================
 
 def extract_topic(Question):
 
     Q = Question.strip().rstrip("?.!")
 
-    # Extract the subject from questions like:
-    # What is the capital of Morocco?
+    # Example:
+    # How was Burj Khalifa built?
+    # Topic: Burj Khalifa
+
+    Match = re.search(
+        r"how (?:was|were|is|are) (.+?) "
+        r"(?:built|made|constructed)",
+        Q,
+        re.IGNORECASE
+    )
+
+    if Match:
+        return Match.group(1).strip()
+
+    # Extract subjects after "of" or "about"
 
     Match = re.search(
         r"\b(?:of|about)\s+(.+)$",
@@ -244,13 +391,6 @@ def extract_topic(Question):
 
     Q = re.sub(
         r"^(tell me about|information about|describe|explain)\s+",
-        "",
-        Q,
-        flags=re.IGNORECASE
-    )
-
-    Q = re.sub(
-        r"^(list|name)\s+(all\s+)?(of\s+)?",
         "",
         Q,
         flags=re.IGNORECASE
@@ -285,7 +425,7 @@ def resolve_follow_up(Question, PreviousTopic):
     if Q in MoreQuestions:
         return f"tell me more about {PreviousTopic}", True
 
-    # Questions about something belonging to the previous topic
+    # Questions about something belonging to the topic
 
     Match = re.search(
         r"^(?:what about|what is|what are|and)\s+"
@@ -302,24 +442,38 @@ def resolve_follow_up(Question, PreviousTopic):
     Match = re.fullmatch(
         r"(?:what is |what are |and )?(?:the )?"
         r"(population|capital|currency|history|location|"
-        r"climate|area|language|purpose|function)\??",
+        r"climate|area|language|purpose|function|height|"
+        r"size|designer|architect|date|cost)\??",
         Q
     )
 
     if Match:
         Subject = Match.group(1)
         return f"{Subject} of {PreviousTopic}", True
-    if Match:
-        Subject = Match.group(1)
-        return f"{Subject} of {PreviousTopic}", True
 
-    # Why questions
+    # Questions using pronouns
+
+    if re.fullmatch(r"how tall is it\??", Q):
+        return f"height of {PreviousTopic}", True
+
+    if re.fullmatch(r"where is it\??", Q):
+        return f"location of {PreviousTopic}", True
+
+    if re.fullmatch(r"when was it built\??", Q):
+        return f"construction date of {PreviousTopic}", True
+
+    if re.fullmatch(r"who designed it\??", Q):
+        return f"designer of {PreviousTopic}", True
 
     if Q in ["why", "why?"]:
         return f"why {PreviousTopic}", True
 
     return Question, False
 
+
+# ==========================================
+# 5. REDA CHAT
+# ==========================================
 
 def reda_chat(Question):
 
@@ -347,7 +501,9 @@ def reda_chat(Question):
     if LowerQuestion in ["what is your name?", "what's your name?"]:
         return "My name is REDA V2!"
 
+    # --------------------------------------
     # Conversation memory
+    # --------------------------------------
 
     if LowerQuestion in [
         "what were we talking about?",
@@ -368,9 +524,15 @@ def reda_chat(Question):
 
         return "We haven't discussed a topic yet!"
 
+    # --------------------------------------
     # Mathematics
+    # --------------------------------------
 
-    Pattern = r"(\d+(?:\.\d+)?)\s*(times|multiplied by|plus|minus|divided by|\*|\+|-|/)\s*(\d+(?:\.\d+)?)"
+    Pattern = (
+        r"(\d+(?:\.\d+)?)\s*"
+        r"(times|multiplied by|plus|minus|divided by|\*|\+|-|/)"
+        r"\s*(\d+(?:\.\d+)?)"
+    )
 
     Match = re.search(Pattern, LowerQuestion)
 
@@ -398,7 +560,9 @@ def reda_chat(Question):
 
         return str(Answer)
 
+    # --------------------------------------
     # Understand follow-up questions
+    # --------------------------------------
 
     PreviousTopic = st.session_state.get("last_topic")
 
@@ -407,13 +571,13 @@ def reda_chat(Question):
         PreviousTopic
     )
 
-    # Wikipedia search
+    # --------------------------------------
+    # Search for information
+    # --------------------------------------
 
     try:
 
         Answer = wikipedia_search(Question)
-
-        # Remember the topic only when starting a new search
 
         if not IsFollowUp:
             st.session_state.last_topic = extract_topic(
@@ -424,15 +588,18 @@ def reda_chat(Question):
 
         return Answer
 
-    except requests.RequestException as Error:
-        return f"Connection error: {Error}"
+    except requests.RequestException:
+        return (
+            "I couldn't connect to Wikipedia. "
+            "Please check your internet connection."
+        )
 
     except (KeyError, ValueError, TypeError):
         return "I couldn't understand the information received."
 
 
 # ==========================================
-# 5. CHAT INTERFACE
+# 6. CHAT INTERFACE
 # ==========================================
 
 if "messages" not in st.session_state:
