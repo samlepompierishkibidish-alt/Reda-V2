@@ -1,10 +1,13 @@
-
+from supabase import create_client
 import streamlit as st
 import requests
 import re
 import random
 from openai import OpenAI
-
+supabase = create_client(
+    st.secrets["SUPABASE_URL"],
+    st.secrets["SUPABASE_KEY"]
+)
 
 # ==========================================
 # REDA V2 - PAGE CONFIGURATION
