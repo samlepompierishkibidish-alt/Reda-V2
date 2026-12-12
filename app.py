@@ -4,6 +4,8 @@ import requests
 import re
 import random
 from openai import OpenAI
+
+client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
 # ==========================================
 # REDA V2 - SMART ASSISTANT
 # Made in Morocco 🇲🇦
