@@ -154,7 +154,9 @@ def reda_chat(Question):
 
         Data = Response.json()
         Results = Data["query"]["search"]
+st.write("DEBUG - Wikipedia results:")
 
+st.write([Result["title"] for Result in Results])
      
         if Results:
 
