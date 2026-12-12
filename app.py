@@ -150,9 +150,9 @@ def reda_chat(Question):
                 "action": "query",
                 "prop": "extracts",
                 "pageids": Result["pageid"],
-                "exintro": True,
+                "exintro": False,
                 "explaintext": True,
-                "exchars": 1200,
+                "exchars": 10000,
                 "format": "json"
             }
 
