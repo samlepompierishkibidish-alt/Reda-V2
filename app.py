@@ -297,13 +297,16 @@ def resolve_follow_up(Question, PreviousTopic):
 
     # Questions about common properties
 
-    Match = re.search(
-        r"^(?:what is|what are|and)\s+(?:the\s+)?"
+    Match = re.fullmatch(
+        r"(?:what is |what are |and )?(?:the )?"
         r"(population|capital|currency|history|location|"
-        r"climate|area|language|purpose|function)\??$",
+        r"climate|area|language|purpose|function)\??",
         Q
     )
 
+    if Match:
+        Subject = Match.group(1)
+        return f"{Subject} of {PreviousTopic}", True
     if Match:
         Subject = Match.group(1)
         return f"{Subject} of {PreviousTopic}", True
