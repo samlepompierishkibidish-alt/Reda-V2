@@ -150,7 +150,7 @@ def wikipedia_search(Question):
         if word not in StopWords
     }
 
-    BestResult = Results[0]
+    BestResult = None
     BestScore = -1
 
     for Result in Results:
@@ -176,6 +176,8 @@ def wikipedia_search(Question):
             BestScore = Score
             BestResult = Result
 
+    if BestResult is None or BestScore == 0:
+        return "I couldn't find a relevant article."
     # Retrieve the full article
 
     ArticleParameters = {
