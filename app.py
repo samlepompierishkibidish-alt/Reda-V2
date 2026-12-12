@@ -219,12 +219,106 @@ def wikipedia_search(Question):
     return "I found the article, but it contains no information."
 
 
+
 # ==========================================
-# 4. REDA CHAT
+# 4. REDA CHAT - CONVERSATION SYSTEM
 # ==========================================
+
+def extract_topic(Question):
+
+    Q = Question.strip().rstrip("?.!")
+
+    # Extract the subject from questions like:
+    # What is the capital of Morocco?
+    Match = re.search(
+        r"\b(?:of|about)\s+(.+)$",
+        Q,
+        re.IGNORECASE
+    )
+
+    if Match:
+        return Match.group(1).strip()
+
+    # Remove common question beginnings
+    Q = re.sub(
+        r"^(tell me about|information about|describe|explain)\s+",
+        "",
+        Q,
+        flags=re.IGNORECASE
+    )
+
+    Q = re.sub(
+        r"^(list|name)\s+(all\s+)?(of\s+)?",
+        "",
+        Q,
+        flags=re.IGNORECASE
+    )
+
+    Q = re.sub(
+        r"^(what is|what are|who is|who are)\s+",
+        "",
+        Q,
+        flags=re.IGNORECASE
+    )
+
+    return Q.strip()
+
+
+def resolve_follow_up(Question, PreviousTopic):
+
+    Q = Question.strip().lower()
+
+    if not PreviousTopic:
+        return Question, False
+
+    # Requests for more information
+
+    MoreQuestions = [
+        "tell me more",
+        "explain more",
+        "continue",
+        "more information"
+    ]
+
+    if Q in MoreQuestions:
+        return f"tell me more about {PreviousTopic}", True
+
+    # Questions about something belonging to the previous topic
+
+    Match = re.search(
+        r"^(?:what about|what is|what are|and)\s+"
+        r"(?:its|their|his|her)\s+(.+?)\??$",
+        Q
+    )
+
+    if Match:
+        Subject = Match.group(1)
+        return f"{Subject} of {PreviousTopic}", True
+
+    # Questions about common properties
+
+    Match = re.search(
+        r"^(?:what is|what are|and)\s+(?:the\s+)?"
+        r"(population|capital|currency|history|location|"
+        r"climate|area|language|purpose|function)\??$",
+        Q
+    )
+
+    if Match:
+        Subject = Match.group(1)
+        return f"{Subject} of {PreviousTopic}", True
+
+    # Why questions
+
+    if Q in ["why", "why?"]:
+        return f"why {PreviousTopic}", True
+
+    return Question, False
+
 
 def reda_chat(Question):
 
+    OriginalQuestion = Question
     LowerQuestion = Question.strip().lower()
 
     # Greetings
@@ -248,16 +342,21 @@ def reda_chat(Question):
     if LowerQuestion in ["what is your name?", "what's your name?"]:
         return "My name is REDA V2!"
 
-    # Basic conversation
+    # Conversation memory
 
     if LowerQuestion in [
         "what were we talking about?",
         "what did i ask you?",
         "what was my last question?"
     ]:
-        Previous = st.session_state.get(
-            "last_topic", None
-        )
+
+        Previous = st.session_state.get("last_topic")
+        LastQuestion = st.session_state.get("last_question")
+
+        if "last question" in LowerQuestion or "what did i ask" in LowerQuestion:
+
+            if LastQuestion:
+                return f"Your last question was: {LastQuestion}"
 
         if Previous:
             return f"We were discussing: {Previous}"
@@ -294,35 +393,29 @@ def reda_chat(Question):
 
         return str(Answer)
 
-    # Follow-up questions
+    # Understand follow-up questions
 
-    FollowUps = [
-        "tell me more",
-        "explain more",
-        "why?",
-        "why",
-        "continue",
-        "more information"
-    ]
+    PreviousTopic = st.session_state.get("last_topic")
 
-    if LowerQuestion in FollowUps:
+    Question, IsFollowUp = resolve_follow_up(
+        Question,
+        PreviousTopic
+    )
 
-        Previous = st.session_state.get(
-            "last_topic", None
-        )
-
-        if Previous:
-            Question = Previous
-
-        else:
-            return "What topic would you like me to explain?"
-
-    # Wikipedia
+    # Wikipedia search
 
     try:
+
         Answer = wikipedia_search(Question)
 
-        st.session_state.last_topic = Question
+        # Remember the topic only when starting a new search
+
+        if not IsFollowUp:
+            st.session_state.last_topic = extract_topic(
+                OriginalQuestion
+            )
+
+        st.session_state.last_question = OriginalQuestion
 
         return Answer
 
@@ -331,46 +424,3 @@ def reda_chat(Question):
 
     except (KeyError, ValueError, TypeError):
         return "I couldn't understand the information received."
-
-
-# ==========================================
-# 5. CHAT INTERFACE
-# ==========================================
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-if "last_topic" not in st.session_state:
-    st.session_state.last_topic = None
-
-# Display conversation history
-
-for message in st.session_state.messages:
-
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-# User input
-
-Question = st.chat_input("Ask REDA something...")
-
-if Question:
-
-    st.session_state.messages.append({
-        "role": "user",
-        "content": Question
-    })
-
-    with st.chat_message("user"):
-        st.markdown(Question)
-
-    Answer = reda_chat(Question)
-
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": Answer
-    })
-
-    with st.chat_message("assistant"):
-        st.markdown(Answer)
-
