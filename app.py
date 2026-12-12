@@ -5,9 +5,17 @@ import re
 import random
 from openai import OpenAI
 
-# ==============================
+
+# ==========================================
+# REDA V2 - PAGE CONFIGURATION
+# ==========================================
+
+st.set_page_config(page_title="REDA V2 🇲🇦")
+
+
+# ==========================================
 # REDA V2 - MEMORY SYSTEM
-# ==============================
+# ==========================================
 
 if "saved_chats" not in st.session_state:
     st.session_state.saved_chats = {}
@@ -17,22 +25,32 @@ if "current_chat" not in st.session_state:
 
 if "chat_number" not in st.session_state:
     st.session_state.chat_number = 1
-    def save_chat():
+
+
+def save_chat():
+
+    if not st.session_state.current_chat:
+        return False
+
     chat_name = f"Chat {st.session_state.chat_number}"
 
     st.session_state.saved_chats[chat_name] = (
         st.session_state.current_chat.copy()
     )
 
+    st.session_state.chat_number += 1
+
+    return True
+
+
 # ==========================================
 # REDA V2 - SMART ASSISTANT
 # Made in Morocco 🇲🇦
 # ==========================================
 
-st.set_page_config(page_title="REDA V2 🇲🇦")
-
 st.title("REDA V2 🇲🇦")
 st.write("A smart assistant made in Morocco.")
+
 
 # ==========================================
 # 1. GROQ CONNECTION
@@ -693,6 +711,9 @@ if "messages" not in st.session_state:
 if "last_topic" not in st.session_state:
     st.session_state.last_topic = None
 
+
+# Sidebar
+
 st.sidebar.title("REDA BRAIN 🧠")
 
 SelectedMode = st.sidebar.selectbox(
@@ -711,6 +732,17 @@ st.sidebar.write(
     "Choose what you want REDA to help you with."
 )
 
+
+# Memory sidebar
+
+st.sidebar.title("🧠 REDA Memory")
+
+st.sidebar.subheader("Saved Conversations")
+
+for ChatName in st.session_state.saved_chats:
+    st.sidebar.write(ChatName)
+
+
 # Display conversation history
 
 for Message in st.session_state.messages:
@@ -718,9 +750,11 @@ for Message in st.session_state.messages:
     with st.chat_message(Message["role"]):
         st.markdown(Message["content"])
 
+
 # User input
 
 Question = st.chat_input("Talk to REDA...")
+
 
 if Question:
 
@@ -740,27 +774,35 @@ if Question:
                 Question,
                 SelectedMode
             )
-            st.session_state.current_chat.append({
-    "role": "user",
-    "content": Question
-})
 
-st.session_state.current_chat.append({
-    "role": "assistant",
-    "content": Answer
-})
-st.sidebar.title("🧠 REDA Memory")
-
-st.sidebar.subheader("Saved Conversations")
-
-for ChatName in st.session_state.saved_chats:
-    st.sidebar.write(ChatName)
         st.markdown(Answer)
+
+    # Save messages to current conversation
+
+    st.session_state.current_chat.append({
+        "role": "user",
+        "content": Question
+    })
+
+    st.session_state.current_chat.append({
+        "role": "assistant",
+        "content": Answer
+    })
 
     st.session_state.messages.append({
         "role": "assistant",
         "content": Answer
     })
+
+
+# Save Chat button
+
 if st.button("💾 Save Chat"):
-    save_chat()
-    st.success("Chat saved successfully!")
+
+    if save_chat():
+
+        st.success("Chat saved successfully!")
+
+    else:
+
+        st.warning("There are no messages to save.")
