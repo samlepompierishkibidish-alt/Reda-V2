@@ -210,3 +210,29 @@ def reda_chat(Question):
 
     except (KeyError, ValueError):
         return "I couldn't understand the information received."
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+Question = st.chat_input("Ask REDA something...")
+
+if Question:
+    st.session_state.messages.append(
+        {"role": "user", "content": Question}
+    )
+
+    with st.chat_message("user"):
+        st.markdown(Question)
+
+    Answer = reda_chat(Question)
+
+    st.session_state.messages.append(
+        {"role": "assistant", "content": Answer}
+    )
+
+    with st.chat_message("assistant"):
+        st.markdown(Answer)
