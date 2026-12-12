@@ -8,7 +8,11 @@ supabase = create_client(
     st.secrets["SUPABASE_URL"],
     st.secrets["SUPABASE_KEY"]
 )
-
+try:
+    supabase.table("saved_chats").select("id").limit(1).execute()
+    st.success("REDA Memory connected!")
+except Exception as e:
+    st.error(f"Memory connection failed: {e}")
 # ==========================================
 # REDA V2 - PAGE CONFIGURATION
 # ==========================================
