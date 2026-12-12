@@ -16,7 +16,7 @@ st.title("REDA V2 🇲🇦")
 st.write("A smart assistant made in Morocco.")
 
 # ==========================================
-# 1. OPENAI CONNECTION
+# 1. GROQ CONNECTION
 # ==========================================
 
 try:
@@ -85,7 +85,7 @@ def detect_mode(Question):
 
 
 # ==========================================
-# 4. OPENAI AI BRAIN
+# 4. GROQ AI BRAIN
 # ==========================================
 
 def ai_response(Question, SelectedMode, ExtraInformation=""):
@@ -93,7 +93,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
     if client is None:
         return (
             "I couldn't access my AI connection. "
-            "Please check the OPENAI_API_KEY secret "
+            "Please check the GROQ_API_KEY secret "
             "in Streamlit settings."
         )
 
@@ -171,7 +171,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
     try:
 
         Response = client.responses.create(
-            model="openai/gpt-oss-120b"
+            model="openai/gpt-oss-120b",
             instructions=ModeInstructions[SelectedMode],
             input=InputText,
             max_output_tokens=900
@@ -182,7 +182,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
     except Exception as Error:
 
         st.error(
-            "OpenAI connection error: "
+            "Groq connection error: "
             + str(Error)
         )
 
