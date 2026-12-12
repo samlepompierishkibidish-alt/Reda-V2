@@ -154,8 +154,20 @@ def reda_chat(Question):
         Data = Response.json()
         Results = Data["query"]["search"]
 
-        if Results:
-            Result = Results[0]
+if Results:
+    BestResult = Results[0]
+
+    for Result in Results:
+QuestionWords = set(Question.lower().split())
+TitleWords = set(Result["title"].lower().split())
+
+if len(QuestionWords & TitleWords) >= 2:
+    BestResult = Result
+    break
+            BestResult = Result
+            break
+
+    Result = BestResult
 
             ArticleParameters = {
                 "action": "query",
