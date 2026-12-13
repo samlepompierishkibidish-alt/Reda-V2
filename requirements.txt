@@ -2,3 +2,4 @@ streamlit
 requests
 openai
 supabase
+streamlit-cookies-manager
