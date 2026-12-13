@@ -5,7 +5,7 @@ import re
 import random
 from openai import OpenAI
 from supabase import create_client
-
+from streamlit_cookies_manager_ext import EncryptedCookieManager
 
 # ==========================================
 # PAGE CONFIGURATION
