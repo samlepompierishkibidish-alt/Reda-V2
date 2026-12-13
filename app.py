@@ -32,7 +32,30 @@ if "supabase_client" not in st.session_state:
     )
 
 supabase = st.session_state.supabase_client
+# 1. Give each visitor a persistent anonymous identity
+if "user_id" not in st.session_state:
 
+    access_token = cookies.get("reda_access_token")
+    refresh_token = cookies.get("reda_refresh_token")
+
+    if access_token and refresh_token:
+        try:
+            Auth = supabase.auth.set_session(
+                access_token,
+                refresh_token
+            )
+        except Exception:
+            Auth = supabase.auth.sign_in_anonymously()
+    else:
+        Auth = supabase.auth.sign_in_anonymously()
+
+    # 2. Store the visitor's identity
+    st.session_state.user_id = Auth.user.id
+
+    # 3. Save the session in encrypted browser cookies
+    cookies["reda_access_token"] = Auth.session.access_token
+    cookies["reda_refresh_token"] = Auth.session.refresh_token
+    cookies.save()
 # ==========================================
 # GROQ CONNECTION
 # ==========================================
