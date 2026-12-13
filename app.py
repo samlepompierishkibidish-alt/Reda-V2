@@ -819,31 +819,7 @@ else:
     st.sidebar.info("No saved conversations yet.")
 
 
-# ==========================================
-# ACCOUNT INFORMATION
-# ==========================================
 
-st.sidebar.write("---")
-
-st.sidebar.write(
-    "Logged in as: "
-    + st.session_state.user_email
-)
-
-if st.sidebar.button("Log Out"):
-
-    try:
-        supabase.auth.sign_out()
-    except Exception:
-        pass
-
-    st.session_state.user_id = None
-    st.session_state.user_email = None
-    st.session_state.current_chat = []
-    st.session_state.messages = []
-    st.session_state.saved_chats = []
-
-    st.rerun()
 
 
 # ==========================================
