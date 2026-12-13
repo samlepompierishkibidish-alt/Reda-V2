@@ -12,6 +12,7 @@ from streamlit_cookies_manager_ext import EncryptedCookieManager
 # ==========================================
 
 st.set_page_config(page_title="REDA V2 🇲🇦")
+
 cookies = EncryptedCookieManager(
     prefix="reda-v2/",
     password=st.secrets["COOKIES_PASSWORD"]
@@ -19,6 +20,7 @@ cookies = EncryptedCookieManager(
 
 if not cookies.ready():
     st.stop()
+
 
 # ==========================================
 # SUPABASE CONNECTION
@@ -32,30 +34,51 @@ if "supabase_client" not in st.session_state:
     )
 
 supabase = st.session_state.supabase_client
-# 1. Give each visitor a persistent anonymous identity
+
+
+# ==========================================
+# VISITOR IDENTITY
+# ==========================================
+
 if "user_id" not in st.session_state:
 
     access_token = cookies.get("reda_access_token")
     refresh_token = cookies.get("reda_refresh_token")
 
-    if access_token and refresh_token:
-        try:
-            Auth = supabase.auth.set_session(
-                access_token,
-                refresh_token
-            )
-        except Exception:
+    try:
+
+        if access_token and refresh_token:
+
+            try:
+                Auth = supabase.auth.set_session(
+                    access_token,
+                    refresh_token
+                )
+
+            except Exception:
+                Auth = supabase.auth.sign_in_anonymously()
+
+        else:
             Auth = supabase.auth.sign_in_anonymously()
-    else:
-        Auth = supabase.auth.sign_in_anonymously()
 
-    # 2. Store the visitor's identity
-    st.session_state.user_id = Auth.user.id
+        st.session_state.user_id = Auth.user.id
 
-    # 3. Save the session in encrypted browser cookies
-    cookies["reda_access_token"] = Auth.session.access_token
-    cookies["reda_refresh_token"] = Auth.session.refresh_token
-    cookies.save()
+        cookies["reda_access_token"] = Auth.session.access_token
+        cookies["reda_refresh_token"] = Auth.session.refresh_token
+
+        cookies.save()
+
+    except Exception as Error:
+
+        st.error(
+            "REDA authentication failed.\n\n"
+            f"Error code: {getattr(Error, 'code', 'unknown')}\n"
+            f"HTTP status: {getattr(Error, 'status', 'unknown')}"
+        )
+
+        st.stop()
+
+
 # ==========================================
 # GROQ CONNECTION
 # ==========================================
@@ -96,6 +119,7 @@ Greetings = [
     "good morning", "good evening"
 ]
 
+
 # ==========================================
 # MEMORY SYSTEM - SUPABASE
 # ==========================================
@@ -109,9 +133,11 @@ if "current_chat" not in st.session_state:
 if "saved_chats" not in st.session_state:
 
     try:
+
         Result = (
             supabase.table("saved_chats")
             .select("*")
+            .eq("user_id", st.session_state.user_id)
             .order("created_at", desc=True)
             .execute()
         )
@@ -129,6 +155,7 @@ def load_saved_chats():
     Result = (
         supabase.table("saved_chats")
         .select("*")
+        .eq("user_id", st.session_state.user_id)
         .order("created_at", desc=True)
         .execute()
     )
@@ -148,6 +175,8 @@ def save_chat():
     try:
 
         supabase.table("saved_chats").insert({
+
+            "user_id": st.session_state.user_id,
 
             "chat_name": chat_name,
 
@@ -176,6 +205,7 @@ def load_chat(ChatID):
             supabase.table("saved_chats")
             .select("*")
             .eq("id", ChatID)
+            .eq("user_id", st.session_state.user_id)
             .single()
             .execute()
         )
@@ -190,7 +220,6 @@ def load_chat(ChatID):
     except Exception as Error:
 
         st.error(f"Could not load chat: {Error}")
-
 
 
 # ==========================================
@@ -846,9 +875,6 @@ if st.session_state.saved_chats:
 else:
 
     st.sidebar.info("No saved conversations yet.")
-
-
-
 
 
 # ==========================================
