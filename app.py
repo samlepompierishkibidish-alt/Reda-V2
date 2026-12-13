@@ -67,10 +67,45 @@ Greetings = [
     "good morning", "good evening"
 ]
 
-
 # ==========================================
 # MEMORY SYSTEM - SUPABASE
 # ==========================================
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+if "current_chat" not in st.session_state:
+    st.session_state.current_chat = []
+
+if "saved_chats" not in st.session_state:
+
+    try:
+        Result = (
+            supabase.table("saved_chats")
+            .select("*")
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        st.session_state.saved_chats = Result.data
+
+    except Exception as Error:
+
+        st.error(f"Memory loading failed: {Error}")
+        st.session_state.saved_chats = []
+
+
+def load_saved_chats():
+
+    Result = (
+        supabase.table("saved_chats")
+        .select("*")
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    st.session_state.saved_chats = Result.data
+
 
 def save_chat():
 
@@ -84,8 +119,6 @@ def save_chat():
     try:
 
         supabase.table("saved_chats").insert({
-
-            "user_id": st.session_state.user_id,
 
             "chat_name": chat_name,
 
@@ -103,7 +136,6 @@ def save_chat():
     except Exception as Error:
 
         st.error(f"Could not save chat: {Error}")
-
         return False
 
 
@@ -115,7 +147,6 @@ def load_chat(ChatID):
             supabase.table("saved_chats")
             .select("*")
             .eq("id", ChatID)
-            .eq("user_id", st.session_state.user_id)
             .single()
             .execute()
         )
@@ -123,16 +154,14 @@ def load_chat(ChatID):
         ChatMessages = Result.data["messages"]
 
         st.session_state.messages = ChatMessages.copy()
-
         st.session_state.current_chat = ChatMessages.copy()
-
-        st.success("Conversation loaded!")
 
         st.rerun()
 
     except Exception as Error:
 
         st.error(f"Could not load chat: {Error}")
+
 
 
 # ==========================================
