@@ -12,7 +12,8 @@ from streamlit_cookies_manager_ext import EncryptedCookieManager
 # ==========================================
 
 st.set_page_config(page_title="REDA V2 🇲🇦")
-
+st.title("REDA V2 🇲🇦")
+st.write("A Moroccan AI assistant for research, learning, mathematics, programming and image generation.")
 cookies = EncryptedCookieManager(
     prefix="reda-v2/",
     password=st.secrets["COOKIES_PASSWORD"]
