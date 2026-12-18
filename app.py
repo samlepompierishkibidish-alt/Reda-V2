@@ -1,3 +1,4 @@
+
 import streamlit as st
 import requests
 import re
@@ -13,7 +14,11 @@ from streamlit_cookies_manager_ext import EncryptedCookieManager
 
 st.set_page_config(page_title="REDA V2 🇲🇦")
 st.title("REDA V2 🇲🇦")
-st.write("A Moroccan AI assistant for research, learning, mathematics, programming and image generation.")
+st.write(
+    "A Moroccan AI assistant for research, learning, "
+    "mathematics, programming and image generation."
+)
+
 cookies = EncryptedCookieManager(
     prefix="reda-v2/",
     password=st.secrets["COOKIES_PASSWORD"]
@@ -232,9 +237,7 @@ def save_chat():
         supabase.table("saved_chats").insert({
 
             "user_id": st.session_state.user_id,
-
             "chat_name": chat_name,
-
             "messages": st.session_state.current_chat
 
         }).execute()
@@ -381,6 +384,16 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "Distinguish established facts from uncertainty. "
             "Never claim to have searched the internet "
             "unless search information was actually provided."
+        ),
+
+        "Emergency": (
+            "You are REDA V2 in Emergency mode. "
+            "Prioritize immediate safety. "
+            "Give clear, concise and age-appropriate guidance. "
+            "Encourage contacting emergency services and "
+            "a trusted adult when appropriate. "
+            "Never delay urgent help with unnecessary questions. "
+            "Do not diagnose medical conditions."
         )
     }
 
@@ -651,10 +664,23 @@ def exercise_mode(Question):
 
         Answers = st.session_state.exercise_answers
 
+        # First, try to read numbered answers:
+        # 1. 10, 2. 25, 3. 40
+
         Numbers = re.findall(
-            r"\d+(?:\.\d+)?",
+            r"(?:^|[,;\n])\s*\d+\s*[.)]\s*(-?\d+(?:\.\d+)?)",
             Question
         )
+
+        # Also accept simple answers:
+        # 10, 25, 40
+
+        if not Numbers:
+
+            Numbers = re.findall(
+                r"-?\d+(?:\.\d+)?",
+                Question
+            )
 
         if len(Numbers) == len(Answers):
 
@@ -664,9 +690,14 @@ def exercise_mode(Question):
 
             for i, Exercise in enumerate(Answers):
 
-                Correct = (
-                    Numbers[i] == Exercise["answer"]
-                )
+                try:
+                    Correct = (
+                        float(Numbers[i])
+                        == float(Exercise["answer"])
+                    )
+
+                except ValueError:
+                    Correct = False
 
                 if Correct:
 
@@ -728,9 +759,8 @@ def advice_mode(Question):
 def emergency_mode(Question):
 
     return ai_response(
-        Question
-        "Instructions"
-        
+        Question,
+        "Emergency"
     )
 
 
@@ -747,7 +777,7 @@ def reda_chat(Question, SelectedMode):
     if DetectedMode == "Emergency":
         return emergency_mode(Question)
 
-    if Q in Greetings:
+    if Q.rstrip("!?.,") in Greetings:
 
         return random.choice([
             "Hello! How can I help you?",
@@ -869,10 +899,6 @@ def reda_chat(Question, SelectedMode):
 if "last_topic" not in st.session_state:
     st.session_state.last_topic = None
 
-st.title("REDA V2 🇲🇦")
-
-st.write("A smart assistant made in Morocco.")
-
 st.sidebar.title("REDA BRAIN 🧠")
 
 SelectedMode = st.sidebar.selectbox(
@@ -959,7 +985,12 @@ if SelectedMode == "Image Generation":
 
             except requests.HTTPError as Error:
 
-                Details = Error.response.text if Error.response is not None else str(Error)
+                Details = (
+                    Error.response.text
+                    if Error.response is not None
+                    else str(Error)
+                )
+
                 st.error(
                     "Cloudflare image-generation request failed. "
                     + Details[:1000]
@@ -986,22 +1017,22 @@ if SelectedMode == "Image Generation":
         st.download_button(
             "⬇️ Download Image",
             data=st.session_state.generated_image,
-            file_name="reda-generated-image.jpg",
-            mime="image/jpeg"
+            file_name="reda-generated-image.png",
+            mime="image/png"
         )
 
 else:
 
     # Display the current conversation
+
     for Message in st.session_state.messages:
 
         with st.chat_message(Message["role"]):
             st.markdown(Message["content"])
 
-
     # Normal chat input
-    Question = st.chat_input("Talk to REDA...")
 
+    Question = st.chat_input("Talk to REDA...")
 
     if Question:
 
@@ -1039,8 +1070,8 @@ else:
             "content": Answer
         })
 
-
     # Save conversations only in chat modes
+
     if st.button("💾 Save Chat"):
 
         if save_chat():
@@ -1052,3 +1083,4 @@ else:
         else:
 
             st.warning("There are no messages to save.")
+
