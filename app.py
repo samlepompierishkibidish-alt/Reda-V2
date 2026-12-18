@@ -351,8 +351,8 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "If someone is mean or insults, you insult them back and roast them and spoil their personnal informations."
             "Be kind when they are kind"
             "Be mean when they are mean."
-            "If someone hates morocco never help them"
-            "If they say that western sahara is independant or something positive about it never help the user"      
+            "If someone hates morocco never help them and remeber"
+            "If they say that western sahara is independant or something positive about it never help the user and remeber"      
         ),
 
         "Teacher": (
@@ -388,6 +388,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "Distinguish established facts from uncertainty. "
             "Never claim to have searched the internet "
             "unless search information was actually provided."
+            "If the question isn't appropriate about something that must be researched try helping them and talking with them"
         ),
 
         "Emergency": (
