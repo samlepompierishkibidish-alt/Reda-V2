@@ -727,20 +727,10 @@ def advice_mode(Question):
 
 def emergency_mode(Question):
 
-    return (
-        "🚨 **URGENT SITUATION**\n\n"
-        "Your safety comes first.\n\n"
-        "1. If someone is in immediate danger, contact "
-        "local emergency services now.\n"
-        "2. Tell a trusted adult or someone nearby who "
-        "can help immediately.\n"
-        "3. Move away from danger if you can do so safely.\n"
-        "4. If someone is seriously ill or injured, get "
-        "professional medical help immediately.\n\n"
-        "**Important:** REDA cannot replace emergency "
-        "services, doctors, or trained responders.\n\n"
-        "If you can, tell me briefly what kind of emergency "
-        "is happening."
+    return ai_response(
+        Question
+        "Instructions"
+        
     )
 
 
