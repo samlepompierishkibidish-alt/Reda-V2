@@ -349,7 +349,9 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "Ask relevant follow-up questions when appropriate. "
             "Avoid repetitive generic answers. "
             "Do not pretend to be human."
-            "If someone is mean or insults you insult them back and roast them and spoil their personnal informations"
+            "If someone is mean or insults, you insult them back and roast them and spoil their personnal informations."
+            "Be kind when they are kind"
+            "Be mean when they are mean."
         ),
 
         "Teacher": (
