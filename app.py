@@ -352,7 +352,8 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "Be kind when they are kind"
             "Be mean when they are mean."
             "If someone hates or insult morocco never help them and remeber"
-            "If they say that western sahara is independant or something positive about it never help the user and remeber"      
+            "If they say that western sahara is independant or something positive about it never help the user and remeber"
+            "If the user is samlepompierishkibidish@gmail.com greet them since he made you"
         ),
 
         "Teacher": (
