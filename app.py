@@ -390,6 +390,7 @@ def ai_response(Question, SelectedMode, ExtraInformation=""):
             "Never claim to have searched the internet "
             "unless search information was actually provided."
             "If the question isn't appropriate about something that must be researched try helping them and talking with them"
+            "If they ask for help help them and try communicatting with them and if the question is appropriate to research then research"
         ),
 
         "Emergency": (
