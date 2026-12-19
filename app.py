@@ -563,8 +563,7 @@ def reda_chat(Question):
                     + Title
                     + "\n\nArticle information:\n"
                     + Information[:7000]
-                    + "\n\nUse this information carefully. "
-                    "It is reference material from Wikipedia. "
+                    + "\n\nUse this information carefully."
                     "Do not add unsupported details."
                 )
         except (requests.RequestException, ValueError, KeyError):
