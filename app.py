@@ -575,7 +575,7 @@ def reda_chat(Question):
     Answer = ai_response(Question, ExtraInformation)
 
     if ExtraInformation:
-        Answer += "\n\n*Need more informations ? i will help 😀*"
+        Answer += "\n\n**"
 
     return Answer
 
