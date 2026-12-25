@@ -15,6 +15,7 @@ from streamlit_cookies_manager_ext import EncryptedCookieManager
 st.set_page_config(page_title="REDA V2 🇲🇦", page_icon="🇲🇦")
 st.title("REDA V2 🇲🇦")
 st.write("A smart assistant made in Morocco.")
+st.write(”Make sure to share it with everyone you know !”)
 
 # Keep the same secret names used by your previous app.
 cookies = EncryptedCookieManager(
