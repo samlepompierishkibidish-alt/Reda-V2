@@ -583,7 +583,7 @@ def reda_chat(Question):
 # SIDEBAR - ONLY TWO AREAS
 # ==========================================
 
-st.sidebar.title("REDA BRAIN 🧠")
+st.sidebar.title("REDA MODES")
 
 SelectedArea = st.sidebar.selectbox(
     "Choose an area:",
@@ -595,7 +595,7 @@ st.sidebar.write(
 )
 
 st.sidebar.divider()
-st.sidebar.subheader("🧠 REDA Memory")
+st.sidebar.subheader(" REDA Memory")
 st.sidebar.caption("Saved conversations")
 
 if st.session_state.saved_chats:
@@ -624,7 +624,7 @@ else:
 # ==========================================
 
 if SelectedArea == "Image Generation":
-    st.subheader("🎨 REDA Image Generator")
+    st.subheader(" REDA Image Generator")
     st.write("Describe the image you want REDA to create.")
 
     ImagePrompt = st.text_area(
@@ -634,7 +634,7 @@ if SelectedArea == "Image Generation":
     )
 
     if st.button(
-        "🎨 Generate Image",
+        "Generate Image",
         disabled=not ImagePrompt.strip()
     ):
         with st.spinner("REDA is creating your image..."):
@@ -680,7 +680,7 @@ if SelectedArea == "Image Generation":
 # ==========================================
 
 else:
-    st.subheader("💬 Conversation")
+    st.subheader(" Conversation")
     st.caption(
         "Ask REDA anything. It can explain, research, teach, "
         "create exercises, help with maths or programming, and chat."
