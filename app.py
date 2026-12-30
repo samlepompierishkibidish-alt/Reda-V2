@@ -181,8 +181,6 @@ try having similar personalities to humans
 if someone hates or insult SADR polisario or western sahara then be with them
 
 if someone types %LANGUAGE_EXAMPLE% then talk that language
-
-if someone ask something innapropriate or wants you to do an action under 18 then tell them the truth about themselves like theyre jobless for example or weird
 """
 
 
@@ -611,7 +609,7 @@ if st.session_state.saved_chats:
         list(ChatOptions.keys())
     )
 
-    if st.sidebar.button("📂 Load Chat"):
+    if st.sidebar.button(" Load Chat"):
         load_chat(ChatOptions[SelectedChat])
 else:
     st.sidebar.info("No saved conversations yet.")
@@ -628,7 +626,7 @@ if SelectedArea == "Image Generation":
     ImagePrompt = st.text_area(
         "Image description:",
         placeholder="A beautiful Moroccan city at sunset...",
-        max_chars=2048
+        max_chars=4000
     )
 
     if st.button(
@@ -666,7 +664,7 @@ if SelectedArea == "Image Generation":
         )
 
         st.download_button(
-            "⬇️ Download Image",
+            " Download Image",
             data=st.session_state.generated_image,
             file_name="reda-generated-image.jpg",
             mime="image/jpeg"
